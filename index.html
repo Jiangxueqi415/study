@@ -52,6 +52,38 @@ nav b{display:block;font-size:16px;line-height:1.3}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
 .toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(20px);background:#2b3448;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+/* ===== v4 动画 ===== */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(111,124,255,0)}50%{box-shadow:0 0 0 3px rgba(111,124,255,.35)}}
+@keyframes pop-in{0%{opacity:0;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
+.card{animation:fadeUp .32s ease both}
+.card:nth-child(2){animation-delay:.04s}.card:nth-child(3){animation-delay:.08s}.card:nth-child(4){animation-delay:.12s}
+.step{animation:fadeUp .3s ease both}
+.step:nth-child(2){animation-delay:.05s}.step:nth-child(3){animation-delay:.1s}.step:nth-child(4){animation-delay:.15s}
+.step.cur{animation:glow 2.6s ease-in-out infinite}
+.step.done .n{animation:pop .35s ease}
+main section.on{animation:fadeUp .26s ease both}
+.bar i{transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.opt{transition:transform .12s ease,border-color .18s,background .18s}
+.opt:active{transform:scale(.985)}
+.opt.ok{animation:pop .3s ease}
+.opt.no{animation:shake .3s ease}
+.wordcard{animation:pop-in .28s ease both}
+.btn{transition:transform .12s ease,filter .2s}
+.btn:active{transform:scale(.97)}
+.btn.ghost:active{transform:scale(.97)}
+.q{animation:fadeUp .25s ease both}
+.fb{animation:fadeUp .2s ease both}
+#timer{transition:color .3s}
+#timer.run{color:#9aa6ff;animation:glow 2s ease-in-out infinite}
+#timer.over{color:var(--ok)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:20}
+.confetti i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.tag.pulse{animation:glow 2s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -78,7 +110,7 @@ nav b{display:block;font-size:16px;line-height:1.3}
 </section>
 
 <section id="t-eng">
-  <h1>英语 · 单词</h1>
+  <h1>英语 · 单词（每天 30 个）</h1>
   <div class="sub" id="engStat">今日：0 个</div>
   <div class="card">
     <h3>新词 + 艾宾浩斯回访 <span class="tag" id="dueTag">0</span></h3>
@@ -86,6 +118,7 @@ nav b{display:block;font-size:16px;line-height:1.3}
     <div class="row" id="wordBtns" style="margin-top:12px;justify-content:center"></div>
   </div>
   <div class="card"><h3>阅读练习 <span class="tag" id="readTag">0</span></h3><div id="reads"></div></div>
+  <div class="card"><h3>词库 <span class="tag" id="bankTag">0</span></h3><div class="sub" style="margin-bottom:8px">没过关的都在这里：点词看释义，可一键加进今日队列</div><div id="bank"></div></div>
   <div class="row" style="justify-content:flex-end"><button class="btn ghost nextSub">下一科 →</button></div>
 </section>
 
@@ -130,7 +163,7 @@ nav b{display:block;font-size:16px;line-height:1.3}
 
 <section id="t-mar">
   <h1>马克思主义基本原理</h1>
-  <div class="sub">通用考点自测；等学习通原题资料到位再替换</div>
+  <div class="sub">按张晗老师 89 条章节讨论主题整理（马原 26 秋）</div>
   <div class="card"><h3>选择题 <span class="tag" id="marTag">0 题</span></h3><div id="marq"></div></div>
   <div class="row" style="justify-content:flex-end"><button class="btn ghost nextSub">下一科 →</button></div>
 </section>
@@ -176,7 +209,8 @@ function addWrong(subject,q,opts,a,e){
 }
 function quizCard(item,idx,subject,opts){
   const L='ABCD';
-  return '<div class="q" data-q="'+idx+'" data-sub="'+esc(subject)+'"><p><b>'+(idx+1)+'.</b> '+esc(item.q)+'</p>'+
+  const hint=item.kp?'<div class="sub" style="margin:2px 0 6px">💡 知识点：'+esc(item.kp)+'</div>':'';
+  return '<div class="q" data-q="'+idx+'" data-sub="'+esc(subject)+'">'+hint+'<p><b>'+(idx+1)+'.</b> '+esc(item.q)+'</p>'+
     '<div class="opts">'+opts.map((o,i)=>'<button class="opt" data-oi="'+i+'">'+L[i]+'）'+esc(o)+'</button>').join('')+'</div>'+
     '<div class="fb"></div></div>';
 }
@@ -201,28 +235,127 @@ function bindQuiz(box,items,subject){
 }
 
 /* 单词 + 艾宾浩斯 */
-const WORDS=[['pursue','v.','追求，从事','She decided to pursue a career in medicine.','她决定从事医学工作。'],
-['pursuit','n.','追求，爱好','the pursuit of dreams','追逐梦想'],
-['participant','n.','参与者','3,000 participants gathered on the river.','3000 名参赛者聚集在河上。'],
-['annual','adj.','每年的','the annual dragon boat race','一年一度的龙舟赛'],
-['celebrate','v.','庆祝','celebrate the Dragon Boat Festival','庆祝端午节'],
-['heritage','n.','遗产，传统','a part of Chinese cultural heritage','中国文化遗产的一部分'],
-['sacrifice','n./v.','牺牲','he sacrificed himself for the country','他为国牺牲'],
-['poet','n.','诗人','Qu Yuan, a famous poet','屈原，一位著名的诗人'],
-['official','n./adj.','官员；官方的','government officials','政府官员'],
-['dynasty','n.','朝代','the Warring States period','战国时期'],
-['harbor','n.','港口','a busy harbor city','一座繁忙的港口城市'],
-['prosperity','n.','繁荣','peace and prosperity','和平与繁荣'],
-['impress','v.','使印象深刻','The city impressed him deeply.','这座城市给他留下深刻印象。'],
-['rapid','adj.','迅速的','rapid economic growth','快速的经济增长'],
-['erect','v.','建造，竖立','erect tall buildings','建起高楼'],
-['symbol','n.','象征，符号','a symbol of the festival','节日的象征'],
-['competition','n.','比赛，竞争','the international dragon boat competition','国际龙舟赛'],
-['treasure','v./n.','珍视；珍宝','treasure the tradition','珍视这一传统'],
-['generation','n.','一代人','for generations','世世代代'],
-['spirit','n.','精神','the spirit of the dragon boat race','龙舟赛的精神'],
-['rush','v.','冲，奔','people rushed to the river','人们冲向河边'],
-['launch','v.','发动，推出','launch the boats','把船推下水']];
+const WRAW=`pursue|v.|追求，从事|She decided to pursue a career in medicine.|她决定从事医学工作。
+pursuit|n.|追求，爱好|the pursuit of dreams|追逐梦想
+participant|n.|参与者|3,000 participants gathered on the river.|3000 名参赛者聚集在河上。
+annual|adj.|每年的|the annual dragon boat race|一年一度的龙舟赛
+celebrate|v.|庆祝|celebrate the Dragon Boat Festival|庆祝端午节
+heritage|n.|遗产，传统|a part of Chinese cultural heritage|中国文化遗产的一部分
+sacrifice|n./v.|牺牲|He sacrificed himself for the country.|他为国牺牲。
+poet|n.|诗人|Qu Yuan, a famous poet|屈原，一位著名的诗人
+official|n./adj.|官员；官方的|government officials|政府官员
+dynasty|n.|朝代|It began in the Warring States period.|它始于战国时期。
+harbor|n.|港口|a busy harbor city|一座繁忙的港口城市
+prosperity|n.|繁荣|peace and prosperity|和平与繁荣
+impress|v.|使印象深刻|The city impressed him deeply.|这座城市给他留下深刻印象。
+rapid|adj.|迅速的|rapid economic growth|快速的经济增长
+erect|v.|建造，竖立|erect tall buildings|建起高楼
+symbol|n.|象征，符号|a symbol of the festival|节日的象征
+competition|n.|比赛，竞争|the international dragon boat competition|国际龙舟赛
+treasure|v./n.|珍视；珍宝|treasure the tradition|珍视这一传统
+generation|n.|一代人|for generations|世世代代
+spirit|n.|精神|the spirit of the dragon boat race|龙舟赛的精神
+rush|v.|冲，奔|People rushed to the river.|人们冲向河边。
+launch|v.|发动，推出|launch the boats|把船推下水
+calligraphy|n.|书法|Chinese calligraphy is a kind of art.|中国书法是一门艺术。
+ink|n.|墨水；墨|a piece of ink and wash painting|一幅水墨画
+brush|n./v.|毛笔；刷|write with a brush|用毛笔写字
+landscape|n.|风景；山水画|a landscape of mountains and water|山水风景
+scroll|n.|卷轴|a long scroll of painting|一幅长卷
+opera|n.|歌剧；戏曲|Peking opera|京剧
+melody|n.|旋律|a beautiful melody|优美的旋律
+costume|n.|服装，戏服|the costume of the performers|演员的服装
+mask|n.|面具；脸谱|the painted mask on the stage|舞台上的彩绘脸谱
+gesture|n.|手势，姿态|a graceful gesture|优雅的姿态
+rhythm|n.|节奏|the rhythm of the music|音乐的节奏
+audience|n.|观众|The audience clapped loudly.|观众热烈鼓掌。
+perform|v.|表演|They performed on the stage.|他们在台上表演。
+traditional|adj.|传统的|traditional Chinese painting|中国传统绘画
+exhibition|n.|展览|an art exhibition|一次艺术展览
+collect|v.|收集，收藏|He collects ancient coins.|他收藏古钱币。
+masterpiece|n.|杰作|a masterpiece of the Tang Dynasty|唐代的一件杰作
+reputation|n.|名声|win a good reputation|赢得良好声誉
+inherit|v.|继承|inherit the skill from his father|从父亲那里继承这门手艺
+craft|n.|手艺，工艺|traditional craft|传统工艺
+athlete|n.|运动员|a professional athlete|一名职业运动员
+championship|n.|锦标赛，冠军|win the championship|赢得冠军
+tournament|n.|联赛，锦标赛|an international tournament|一项国际赛事
+referee|n.|裁判|The referee blew the whistle.|裁判吹响了哨子。
+stadium|n.|体育场|a new stadium|一座新体育场
+endurance|n.|耐力|long-distance endurance|长跑耐力
+tactic|n.|战术|change the tactics|改变战术
+victory|n.|胜利|a narrow victory|险胜
+defeat|v./n.|击败；失败|defeat the opponent|击败对手
+opponent|n.|对手|a strong opponent|一个强劲的对手
+coach|n./v.|教练；训练|the head coach of the team|球队主教练
+medal|n.|奖牌|win a gold medal|赢得金牌
+record|n./v.|纪录；记录|break the world record|打破世界纪录
+professional|adj./n.|专业的；职业选手|a professional player|职业选手
+amateur|n./adj.|业余爱好者|an amateur runner|一名业余跑者
+strength|n.|力量，优势|build up strength|增强力量
+flexible|adj.|灵活的|a flexible body|灵活的身体
+injure|v.|使受伤|He injured his knee.|他伤了膝盖。
+recover|v.|恢复|recover from the injury|从伤病中恢复
+encourage|v.|鼓励|The coach encouraged the team.|教练鼓励队员。
+campus|n.|校园|on campus|在校园里
+tuition|n.|学费|pay the tuition fees|缴纳学费
+scholarship|n.|奖学金|win a scholarship|获得奖学金
+curriculum|n.|课程设置|the curriculum of the major|专业的课程设置
+semester|n.|学期|this semester|这个学期
+graduate|v./n.|毕业；毕业生|graduate from college|大学毕业
+lecture|n.|讲座，课|attend a lecture|去听讲座
+motivate|v.|激发，激励|motivate students to learn|激励学生学习
+assignment|n.|作业，任务|finish the assignment|完成作业
+deadline|n.|截止日期|meet the deadline|赶上截止日期
+concentrate|v.|集中注意力|concentrate on study|专心学习
+effective|adj.|有效的|an effective method|一个有效的方法
+achieve|v.|达到，实现|achieve your goal|实现你的目标
+attitude|n.|态度|a positive attitude|积极的态度
+independent|adj.|独立的|an independent learner|独立的学习者
+cooperate|v.|合作|cooperate with classmates|与同学合作
+presentation|n.|陈述，报告|give a presentation|做展示
+feedback|n.|反馈|give useful feedback|给出有用的反馈
+improve|v.|提高，改善|improve your English|提高英语水平
+confidence|n.|信心|build confidence|建立信心
+career|n.|职业|choose a career|选择职业
+resume|n.|简历|send your resume|发送简历
+interview|n.|面试|a job interview|求职面试
+colleague|n.|同事|get along with colleagues|与同事相处
+negotiate|v.|谈判，协商|negotiate the price|协商价格
+profit|n.|利润|make a profit|盈利
+branch|n.|分支，分公司|a branch office|分公司
+promote|v.|提升，推广|be promoted to manager|被提升为经理
+budget|n.|预算|a tight budget|紧张的预算
+client|n.|客户|customer and client|顾客与客户
+contract|n.|合同|sign a contract|签订合同
+efficient|adj.|高效的|an efficient way|一种高效的方式
+opportunity|n.|机会|seize the opportunity|抓住机会
+responsible|adj.|负责的|be responsible for the project|对项目负责
+challenge|n./v.|挑战|meet the challenge|迎接挑战
+strategy|n.|策略|a marketing strategy|营销策略
+invest|v.|投资|invest in technology|投资技术
+cooperate with|phr.|与…合作|cooperate with a foreign company|与外国公司合作
+device|n.|设备，装置|a smart device|智能设备
+network|n.|网络|a wireless network|无线网络
+algorithm|n.|算法|a search algorithm|搜索算法
+artificial|adj.|人工的|artificial intelligence|人工智能
+efficiently|adv.|高效地|work more efficiently|更高效地工作
+data|n.|数据|collect data|收集数据
+digital|adj.|数字的|the digital age|数字时代
+virtual|adj.|虚拟的|virtual reality|虚拟现实
+pollution|n.|污染|air pollution|空气污染
+conserve|v.|保护，节约|conserve water|节约用水
+renewable|adj.|可再生的|renewable energy|可再生能源
+recycle|v.|回收利用|recycle paper and plastic|回收纸和塑料
+emission|n.|排放|reduce carbon emissions|减少碳排放
+environment|n.|环境|protect the environment|保护环境
+resource|n.|资源|natural resources|自然资源
+sustainable|adj.|可持续的|sustainable development|可持续发展
+global|adj.|全球的|global warming|全球变暖
+climate|n.|气候|climate change|气候变化
+reduce|v.|减少|reduce waste|减少浪费
+awareness|n.|意识|raise awareness of|提高对…的意识`;
+const WORDS = WRAW.trim().split(String.fromCharCode(10)).filter(Boolean).map(l => l.split('|'));
 const EBB=[0,1,2,4,7,15];
 const wstate=()=>load('words',{});
 function dueList(){
@@ -237,7 +370,7 @@ function dueList(){
   return out;
 }
 let queue=[], qi=0, curPhase='card', marked=false;
-function startWords(){ queue=dueList().slice(0,12); qi=0; curPhase='card'; marked=false; renderWord(); }
+function startWords(){ queue=dueList().slice(0,30); qi=0; curPhase='card'; marked=false; renderWord(); }
 function renderWord(){
   const box=$('#wordCard'), btns=$('#wordBtns');
   $('#dueTag').textContent=Math.max(0,queue.length-qi)+' 待学';
@@ -288,9 +421,36 @@ function markWord(i,ok){
   s.box=ok?Math.min(5,(s.box||0)+1):0; s.last=dk(); s.seen=(s.seen||0)+1;
   st[i]=s; save('words',st); bump('words'); renderEngStat();
 }
+
+function renderBank(){
+  const st=wstate(), filter=load('bankFilter','todo');
+  const rows=WORDS.map((w,i)=>({i,w,s:st[i]})).filter(x=>filter==='all'||(filter==='todo'?!x.s||x.s.box<5:x.s&&x.s.box>=5));
+  $('#bankTag').textContent=rows.length+' 词';
+  $('#bank').innerHTML='<div class="row" style="margin-bottom:8px">'+
+    ['todo','all','done'].map(k=>'<button class="btn '+(filter===k?'':'ghost')+'" data-bf="'+k+'" style="padding:6px 10px;font-size:13px">'+(k==='todo'?'未过关':k==='all'?'全部':'已掌握')+'</button>').join('')+
+    '<button class="btn ghost" id="pushBank" style="padding:6px 10px;font-size:13px">把未过关的加进今日</button></div>'+
+    rows.slice(0,120).map(x=>'<div class="q" data-word="'+x.i+'" style="padding:8px 0"><p><b>'+esc(x.w[0])+'</b> <span class="sub">'+esc(x.w[1])+'</span> '+
+      (x.s?'<span class="tag">'+(x.s.box>=5?'已掌握':'第'+x.s.box+'档')+'</span>':'<span class="tag">未学</span>')+'</p>'+
+      '<div class="sub" style="display:none" data-def>'+esc(x.w[2])+'　'+esc(x.w[3])+'</div></div>').join('');
+  $$('#bank [data-bf]').forEach(b=>b.onclick=()=>{ save('bankFilter',b.dataset.bf); renderBank(); });
+  $$('#bank .q').forEach(q=>q.onclick=()=>{ const d=q.querySelector('[data-def]'); d.style.display=d.style.display==='none'?'block':'none'; });
+  const push=$('#pushBank'); if(push) push.onclick=()=>{
+    const todo=WORDS.map((w,i)=>({i,s:wstate()[i]})).filter(x=>!x.s||x.s.box<5).map(x=>x.i);
+    if(!todo.length){ toast('全部掌握了'); return; }
+    queue=todo.slice(0,30).map(i=>({i,mode:'review'})); qi=0; curPhase='card'; marked=false; renderWord();
+    goTab('eng'); toast('已放入今日队列 '+queue.length+' 词');
+  };
+}
+function confetti(){
+  if(document.querySelector('.confetti')) return;
+  const box=document.createElement('div'); box.className='confetti';
+  const colors=['#6f7cff','#37d67a','#ffd166','#ff7b7b','#8be9fd'];
+  for(let i=0;i<26;i++){ const b=document.createElement('i'); b.style.left=(Math.random()*100)+'%'; b.style.background=colors[i%colors.length]; b.style.animationDelay=(Math.random()*.6)+'s'; b.style.animationDuration=(1.8+Math.random()*1.2)+'s'; box.appendChild(b); }
+  document.body.appendChild(box); setTimeout(()=>box.remove(), 3600);
+}
 function renderEngStat(){
   const st=wstate(), s=stat();
-  $('#engStat').textContent='今日过关 '+s.words+' 个　累计学过 '+Object.keys(st).length+'/'+WORDS.length+' 词';
+  $('#engStat').textContent='今日过关 '+s.words+'/30 个　学过 '+Object.keys(st).length+'/'+WORDS.length+' 词'; renderBank();
 }
 function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
@@ -320,18 +480,7 @@ const CPPTF=[
 {q:'逻辑错误可以在编译时被发现',a:0,e:'编译器只能查语法'}
 ];
 const CPP2=[{"n": 1, "q": "以下选项中不属于C++语言数据类型的是(    )。", "o": ["signed     short", "unsigned     char", "unsigned      float", "unsigned  int"], "a": "C"}, {"n": 2, "q": "下列不是C++语言基本数据类型的是（ ）。", "o": ["结构体", "字符型", "浮点型", "整型"], "a": "A"}, {"n": 3, "q": "下列有关常量、变量的说法错误的是(    )。", "o": ["C++语言中变量必须“先定义、后使用”", "使用符号常量可增加程序的可读性", "定义变量时可以对变量进行初始化", "在程序中可以改变符号常量的值"], "a": "D"}, {"n": 4, "q": "要将变量B初始化为1.023456789，以下定义中正确的是（    ）。", "o": ["int  B=1.023456789;", "float  B=1.023456789;", "double  B=1.023456789;", "char B=1.023456789;"], "a": "C"}, {"n": 5, "q": "以下选项中，不属于常量的是（    ）。", "o": ["PI", "#define  PI  3.14", "3.1415", "const  float  PI=3.14"], "a": "A"}, {"n": 6, "q": "下面的变量说明中(  )是正确的。", "o": ["char：a, b, c；", "char a, b, c;", "char a, b, c。", "char a; b; c;"], "a": "B"}, {"n": 7, "q": "以下能正确定义整型变量a、b、c并为其赋初值5的语句是(     )", "o": ["int a=5,b=5,c=5;", "int  a,b, c=5;", "int  a=b=c=5;", "a=b=c=5;"], "a": "A"}, {"n": 8, "q": "字符型数据'A'存放在计算机中（  ）。", "o": ["存放的就是字母'A'", "存放的是'A'的ASCII码值的补码", "实际存放的是'A'的ASCII码值97", "实际存放的是'A'的ASCII码值65"], "a": "D"}, {"n": 9, "q": "下面合法的C语言字符常量是（  ）。", "o": ["'a'", "\"A\"", "'65'", "A"], "a": "A"}, {"n": 10, "q": "下列浮点型常量不符合C++语言语法的是（    ）。", "o": ["-3.14", "123f", "2.3E5", "1E2.5"], "a": "D"}, {"n": 11, "q": "以下选项中，不合法的字符常量是(   )。", "o": ["‘\\n’", "‘\\xf’", "‘\\0’", "”\\045”"], "a": "D"}, {"n": 12, "q": "下列字符中不是转义字符是(   )。", "o": ["’\\n’", "’\\t’", "’\\089’", "’\\065’"], "a": "C"}, {"n": 13, "q": "转义字符“反斜杠线”的表示方法正确的是( )。", "o": ["‘\\’", "\\", "“\\”", "‘\\\\’"], "a": "D"}, {"n": 14, "q": "字符串“a+b=12\\n\\t”中字符个数为（  ）。", "o": ["12", "10", "8", "6"], "a": "C"}, {"n": 15, "q": "已知：char c=＇\\010＇; 则变量c中包含的字符个数为（   ）。", "o": ["4", "1", "2", "3"], "a": "B"}, {"n": 16, "q": "下列叙述中，错误的是（   ）。", "o": ["true是一个bool常量", "＂x＂是一个字符常量", "100是一个int常量", "3.14是一个double常量"], "a": "B"}, {"n": 17, "q": "以下表示数学式 (3xy)/(ab) 的C语言表达式中，错误的是（    ）。", "o": ["3*x*y/a/b", "x/a*y/b*3", "3*x*y/a*b", "x/b*y/a*3"], "a": "C"}, {"n": 18, "q": "设整型变量a为5，使b不为2的表达式是（     ）。", "o": ["b = a/2", "b=a%2", "b = 6-(--a)", "b=a>3?2:1"], "a": "B"}, {"n": 19, "q": "已知：char a; int b; float c; 则表达式a*b/2+c的结果为（    ）型。", "o": ["int", "char", "float", "double"], "a": "C"}, {"n": 20, "q": "设有定义：int a=1,b=5;则表达式a*=b%=2的值是（    ）。", "o": ["1", "2", "5", "3"], "a": "A"}, {"n": 21, "q": "设有定义：int i=2,j=3;则表达式i/j的结果为（    ）。", "o": ["0", "0.7", "0.6667", "0.666667"], "a": "A"}, {"n": 22, "q": "若有定义：int a=8,b=5,c; 执行语句 c=a/b+0.4;后，c的值为(    )。", "o": ["1.4", "1", "2.0", "2"], "a": "B"}, {"n": 23, "q": "下列选项中，正确的C++表达式为（   ）。", "o": ["a++3", "i+", "a+=b", "＇a＇=b"], "a": "C"}, {"n": 24, "q": "若变量x和y已正确定义并赋值，以下各项符合C++语法的表达式是（    ）。", "o": ["x++", "x+34=y", "x+23=x+y", "(x+y)++"], "a": "A"}, {"n": 25, "q": "已知：int a=3; 则执行a+=a-=a*a;后，变量a的值为（   ）。 解析: a+=a-=a*a --> a=a+(a=a-a*a) -->a=a+(a=3-3*3) -->a=a+a -->a=-12", "o": ["3", "0", "9", "－12"], "a": "D"}, {"n": 26, "q": "下列运算符中优先级最低的是（   ）。", "o": ["++", "=", "( )", "%"], "a": "B"}, {"n": 27, "q": "若有定义int a=2+3，则表达式a*2*2的值为（     ）", "o": ["20", "14", "4", "不确定"], "a": "A"}, {"n": 28, "q": "在下列成对的表达式中，运算符“+”的意义不相同的一对是（     ）", "o": ["5.0+2.0和5.0+2", "5.0+2.0和5+2.0", "5.0+2.0和5+2", "5+2.0和5.0+2"], "a": "C"}, {"n": 29, "q": "若int型变量x=29,double型变量y=6.0,则表达式x/y的值为(     ) 。", "o": ["5", "5.0", "4", "4.83333"], "a": "D"}, {"n": 30, "q": "若int型变量x,y. x=29, y=6,则表达式x/y的值为(    ) 。", "o": ["5", "5.0", "4", "4.83333"], "a": "C"}, {"n": 31, "q": "执行下列语句后,输出的结果是(   ) int a=3,b=5; float c=b/a; cout<<c<<endl;", "o": ["1.66666", "1.0", "1", "1.7"], "a": "C"}, {"n": 32, "q": "已知int x=5,y=5,z=5；执行语句x%=y+z；后，x的值是（    ）。", "o": ["0", "5", "6", "1"], "a": "B"}, {"n": 33, "q": "下列表达式中表示int变量x可以被3整除的表达式是（    ）。", "o": ["x/3==0", "x%3==0", "x%3!=0", "(x/3)"], "a": "B"}, {"n": 34, "q": "已知x=3.5，y=6.3，则(int)(x+y)的值是（    ）。", "o": ["6", "7", "9", "8"], "a": "C"}, {"n": 35, "q": "表达式“4/6*(int)4.6/(int)(2.67*3.8-5.6)”值的数据类型为（    ）。", "o": ["int", "float", "double", "char"], "a": "A"}, {"n": 36, "q": "若 int m=9; double n=2.5;，下列表达式结果为 4 的是（   ）。", "o": ["m /n", "(int)(m/n)", "(int) m /n", "m / (int) n"], "a": "D"}, {"n": 37, "q": "已经定义int        a=5，b=4，c=3，那么关系表达式a<b<c和a>b>c的值分别是（ ）。", "o": ["0   0", "1   0", "0   1", "1   1"], "a": "B"}, {"n": 38, "q": "关系表达式的求值结果为（   ）。", "o": ["1或－1", "1或0", "任意正整数或0", "任意负整数或0"], "a": "B"}, {"n": 39, "q": "设变量a和b的值满足a<b,判断变量x的值是否位于      闭区间[a,b]的表达式是（ ）。", "o": ["a<x<y", "a<=x<=b", "x>=a&&x<=b", "a<x&&x<b"], "a": "C"}, {"n": 40, "q": "能正确表示逻辑关系：“a≥10或a≤0”的C语言表达式是(     )。", "o": ["a>=10 or a<=0", "a>=0|a<=10", "a>=10 &&a<=0", "a>=10||a<=0"], "a": "D"}, {"n": 41, "q": "判断字符型变量ch是否为大写英文字母，应使用表达式（   ）。", "o": ["ch>='A' & ch<='Z'", "ch>='A' && ch<='Z'", "'A'<=ch<='Z'", "ch<='A' ||ch>='Z'"], "a": "B"}, {"n": 42, "q": "判断字符型变量ch是否为小写英文字母，应使用表达式（   ）。", "o": ["ch>='a' & ch<='z'", "ch>='a' && ch<='z'", "'a'<=ch<='z'", "ch<='a' ||ch>='z'"], "a": "B"}, {"n": 43, "q": "以下关于逻辑运算符两侧运算对象的叙述中正确的是（    ）。", "o": ["只能是整数0或1", "只能是整数0或非0整数", "0表示假，非0表示真", "不能是字符串"], "a": "C"}, {"n": 44, "q": "已经定义int a=2，b=3，c=4，以下选项中值为0的表达式是（    ）。", "o": ["a && b", "(a<b)&&!c||1", "(a==1)&&(!b==0)", "a‖(b+b)&&(c-a)"], "a": "C"}, {"n": 45, "q": "设有定义：int x=1,y=2;则表达式x--||++y的值是（    ）。 设有定义：int     x=1,y=2;则执行表达式x--||++y后,x,y的值是（      0      2 ）。表达式的值是（1） 解析：第1个表达式x--,先使用x 为1，即表达式是真值，然后x自减1变成0。或运算中，第1个表达式为真，第2个表达式 就不运算了，所以y 的值不变", "o": ["2", "0", "1", "3"], "a": "C"}, {"n": 46, "q": "已知x,y,z均为整型变量，且值均为1，则执行语句++x||++y&&++z;后，表达式x+y的 值为(    ) 解析:++x为真,后面的就不运算了,所以语句执行结束后x=2,y=1,z=1", "o": ["1", "2", "3", "4"], "a": "C"}, {"n": 47, "q": "设 int  x=0, y=1; 表达式(x||y)的值是（      ）", "o": ["0", "1", "2", "-1"], "a": "B"}, {"n": 48, "q": "设int x=1,y=1;表达式(!x||y- -)的值是(    ) 解析: !x为假,y--,先使用y=1为真,整个表达式为真.然后y自减1", "o": ["0", "1", "2", "-1"], "a": "B"}, {"n": 49, "q": "设有：int a=1,b=2,c=3,d=4,m=2,n=2;执行 (m=a>b)&&(n=c>d)后n的值是(    ) 解析:exp1&&exp2 若exp1为0,则exp2不执行.m=0,所以(n=c>d)不执行,n值不变", "o": ["1", "2", "3", "0"], "a": "B"}, {"n": 50, "q": "已知x=35,ch=’A’,y=0,则表达式(x>=y&&ch<'B'||!y) 的值为（    ）。", "o": ["0", "1", "非0的值", "语法错误"], "a": "B"}];
-const MATHQ=[
-{q:'∫x³dx =',o:['x⁴/4 + C','3x² + C','x⁴ + C','4x³ + C'],a:0,e:'幂函数：∫xⁿdx = xⁿ⁺¹/(n+1)+C'},
-{q:'∫(1/x)dx =',o:['ln|x| + C','−1/x² + C','x + C','eˣ + C'],a:0,e:'基础公式里唯一要加绝对值的'},
-{q:'∫eˣdx =',o:['eˣ + C','xeˣ + C','eˣ/x + C','ln x + C'],a:0,e:'eˣ 求导还是 eˣ'},
-{q:'∫cos x dx =',o:['sin x + C','−sin x + C','−cos x + C','cos x + C'],a:0,e:'sin 求导是 cos'},
-{q:'∫sin x dx =',o:['−cos x + C','cos x + C','sin x + C','−sin x + C'],a:0,e:'cos 求导是 −sin，反过来要补负号'},
-{q:'∫2x·e^(x²)dx =',o:['e^(x²) + C','2e^(x²) + C','x²e^(x²) + C','e^(2x) + C'],a:0,e:'凑微分：2x dx = d(x²)'},
-{q:'∫(3x+1)⁵dx =',o:['(3x+1)⁶/18 + C','(3x+1)⁶/6 + C','5(3x+1)⁴ + C','(3x+1)⁶ + C'],a:0,e:'u=3x+1，du=3dx，补 1/3 再用幂公式'},
-{q:'∫x·lnx dx =',o:['(x²/2)lnx − x²/4 + C','(x²/2)lnx + C','x²lnx − x² + C','lnx + x²/2 + C'],a:0,e:'分部：u=lnx，dv=x dx'},
-{q:'∫1/(1+x²)dx =',o:['arctan x + C','ln(1+x²) + C','arcsin x + C','1/(2x) + C'],a:0,e:'要背的公式'},
-{q:'不定积分的结果必须带',o:['+C','+x','+1','什么都不用'],a:0,e:'漏写 +C 是常见扣分点'}
-];
+const MATHQ=[{"q": "∫x³dx =", "o": ["x⁴/4 + C", "3x² + C", "x⁴ + C", "4x³ + C"], "a": 0, "e": "幂函数公式：∫xⁿdx = xⁿ⁺¹/(n+1) + C", "kp": "幂函数求积分"}, {"q": "∫(1/x)dx =", "o": ["ln|x| + C", "−1/x² + C", "x + C", "eˣ + C"], "a": 0, "e": "基本积分表里唯一要加绝对值的一条", "kp": "1/x 的原函数"}, {"q": "∫eˣdx =", "o": ["eˣ + C", "xeˣ + C", "eˣ/x + C", "ln x + C"], "a": 0, "e": "eˣ 求导还是 eˣ，所以积分也不变", "kp": "指数函数 eˣ"}, {"q": "∫cos x dx =", "o": ["sin x + C", "−sin x + C", "−cos x + C", "cos x + C"], "a": 0, "e": "sin 求导是 cos，反推积分", "kp": "三角函数 sin/cos 关系"}, {"q": "∫sin x dx =", "o": ["−cos x + C", "cos x + C", "sin x + C", "−sin x + C"], "a": 0, "e": "cos 求导是 −sin，反过来要补负号", "kp": "三角函数符号"}, {"q": "∫2x·e^(x²)dx =", "o": ["e^(x²) + C", "2e^(x²) + C", "x²e^(x²) + C", "e^(2x) + C"], "a": 0, "e": "凑微分：2x dx 正好是 d(x²)", "kp": "第一换元法（凑微分）"}, {"q": "∫(3x+1)⁵dx =", "o": ["(3x+1)⁶/18 + C", "(3x+1)⁶/6 + C", "5(3x+1)⁴ + C", "(3x+1)⁶ + C"], "a": 0, "e": "令 u=3x+1，du=3dx，所以要补 1/3 再用幂公式", "kp": "换元后补系数"}, {"q": "∫x·lnx dx =", "o": ["(x²/2)lnx − x²/4 + C", "(x²/2)lnx + C", "x²lnx − x² + C", "lnx + x²/2 + C"], "a": 0, "e": "分部积分 ∫u dv = uv − ∫v du，取 u=lnx、dv=x dx", "kp": "分部积分"}, {"q": "∫1/(1+x²)dx =", "o": ["arctan x + C", "ln(1+x²) + C", "arcsin x + C", "1/(2x) + C"], "a": 0, "e": "反三角函数积分公式，要和 arcsin 的 1/√(1−x²) 区分", "kp": "反三角函数积分公式"}, {"q": "不定积分的结果必须带", "o": ["+C", "+x", "+1", "什么都不用"], "a": 0, "e": "不定积分代表一族函数，漏写 +C 是常见扣分点", "kp": "不定积分与定积分的区别"}];
 const MI=[['∫xⁿdx','xⁿ⁺¹/(n+1) + C'],['∫(1/x)dx','ln|x| + C'],['∫eˣdx','eˣ + C'],['∫aˣdx','aˣ/ln a + C'],['∫sin x dx','−cos x + C'],['∫cos x dx','sin x + C'],['∫sec²x dx','tan x + C'],['∫1/(1+x²)dx','arctan x + C'],['∫1/√(1−x²)dx','arcsin x + C'],['∫k dx','kx + C']];
 const WEBQ=[
 {q:'<div class="box">文字</div>，给 .box 写什么 CSS 能让它水平居中且不影响兄弟元素？',o:['margin:0 auto','text-align:center','float:center','align:middle'],a:0,e:'块级元素靠 margin auto 居中；text-align 管的是行内内容'},
@@ -343,23 +492,7 @@ const WEBQ=[
 {q:'position:absolute 的元素定位参照谁？',o:['最近的已定位祖先元素','浏览器窗口','父元素永远','body 永远'],a:0},
 {q:'要让两个盒子左右并排且等宽，最稳的写法是',o:['flex 布局 + flex:1','float:left 各 50%','display:inline','position:absolute'],a:0,e:'flex 最稳；float 要处理换行和清除浮动'}
 ];
-const MARQ=[
-{q:'马克思主义哲学的直接理论来源是',o:['德国古典哲学','英国古典政治经济学','法国空想社会主义','古希腊哲学'],a:0},
-{q:'世界的真正统一性在于它的',o:['物质性','运动性','规律性','可知性'],a:0},
-{q:'唯物辩证法的实质和核心是',o:['对立统一规律','质量互变规律','否定之否定规律','联系的观点'],a:0},
-{q:'实践是认识的',o:['来源和动力','唯一检验标准','目的','以上都对'],a:3},
-{q:'矛盾的两个基本属性是',o:['同一性和斗争性','普遍性和特殊性','主要和次要','内因和外因'],a:0},
-{q:'意识的本质是',o:['人脑的机能、客观世界的主观映象','物质本身','感觉的总和','绝对精神'],a:0},
-{q:'社会存在与社会意识的关系是',o:['社会存在决定社会意识','社会意识决定社会存在','二者互不相干','社会意识总超前'],a:0},
-{q:'生产力中最活跃的因素是',o:['劳动者','劳动资料','劳动对象','生产工具'],a:0},
-{q:'商品的价值量由什么决定',o:['社会必要劳动时间','个别劳动时间','使用价值','供求关系'],a:0},
-{q:'剩余价值的源泉是',o:['雇佣工人的剩余劳动','资本家的投资','流通中的涨价','机器效率'],a:0},
-{q:'资本主义经济危机的实质是',o:['生产相对过剩','生产绝对过剩','消费不足','货币短缺'],a:0},
-{q:'人民群众是历史的',o:['创造者','旁观者','被动者','工具'],a:0},
-{q:'辩证否定的实质是',o:['扬弃','全盘否定','全盘肯定','循环'],a:0},
-{q:'认识过程的第二次飞跃指',o:['从认识到实践','从实践到认识','从感性到理性','从理性到感性'],a:0},
-{q:'唯物史观与唯心史观的根本分歧在于是否承认',o:['社会存在决定社会意识','人的作用','阶级斗争','科技作用'],a:0}
-];
+const MARQ=[{"q": "马克思主义哲学的直接理论来源是", "o": ["德国古典哲学", "英国古典政治经济学", "法国空想社会主义", "古希腊哲学"], "a": 0, "e": "黑格尔辩证法+费尔巴哈唯物主义", "kp": "马克思主义的理论来源"}, {"q": "世界的真正统一性在于它的", "o": ["物质性", "运动性", "规律性", "可知性"], "a": 0, "e": "世界的本原是物质", "kp": "世界的物质统一性"}, {"q": "唯物辩证法的实质和核心是", "o": ["对立统一规律", "质量互变规律", "否定之否定规律", "联系的观点"], "a": 0, "e": "矛盾规律是辩证法的实质和核心", "kp": "辩证法三大规律"}, {"q": "实践是认识的基础，表现在", "o": ["实践是认识的来源、动力、目的和检验标准", "实践即认识", "认识决定实践", "实践只有一种形式"], "a": 0, "e": "四个“是”要一起记", "kp": "实践与认识"}, {"q": "矛盾的两个基本属性是", "o": ["同一性和斗争性", "普遍性和特殊性", "主要和次要", "内因和外因"], "a": 0, "e": "同一性指相互依存，斗争性指相互排斥", "kp": "矛盾的属性"}, {"q": "意识的本质是", "o": ["人脑的机能、客观世界的主观映象", "物质本身", "感觉的总和", "绝对精神"], "a": 0, "e": "意识是人脑对客观存在的主观反映", "kp": "意识的本质"}, {"q": "社会存在与社会意识的关系是", "o": ["社会存在决定社会意识", "社会意识决定社会存在", "二者互不相干", "社会意识总超前"], "a": 0, "e": "这是唯物史观与唯心史观的分水岭", "kp": "唯物史观基本原理"}, {"q": "生产力中最活跃的因素是", "o": ["劳动者", "劳动资料", "劳动对象", "生产工具"], "a": 0, "e": "劳动者是生产力的主导", "kp": "生产力要素"}, {"q": "商品的价值量由什么决定", "o": ["社会必要劳动时间", "个别劳动时间", "使用价值", "供求关系"], "a": 0, "e": "个别劳动时间只决定个别价值", "kp": "劳动价值论"}, {"q": "剩余价值的源泉是", "o": ["雇佣工人的剩余劳动", "资本家的投资", "流通中的涨价", "机器效率"], "a": 0, "e": "剩余价值在流通中实现，在生产中创造", "kp": "剩余价值理论"}, {"q": "资本主义经济危机的实质是", "o": ["生产相对过剩", "生产绝对过剩", "消费不足", "货币短缺"], "a": 0, "e": "不是东西太多，是穷人买不起", "kp": "资本主义基本矛盾"}, {"q": "人民群众是历史的", "o": ["创造者", "旁观者", "被动者", "工具"], "a": 0, "e": "物质财富、精神财富都由人民创造", "kp": "人民群众史观"}, {"q": "辩证否定的实质是", "o": ["扬弃", "全盘否定", "全盘肯定", "循环"], "a": 0, "e": "既克服又保留", "kp": "辩证法否定观"}, {"q": "认识过程的第二次飞跃指", "o": ["从认识到实践", "从实践到认识", "从感性到理性", "从理性到感性"], "a": 0, "e": "第二次飞跃比第一次更重要", "kp": "认识的两次飞跃"}, {"q": "唯物史观与唯心史观的根本分歧在于是否承认", "o": ["社会存在决定社会意识", "人的作用", "阶级斗争", "科技作用"], "a": 0, "e": "历史观的根本问题", "kp": "两种历史观"}, {"q": "科学社会主义的理论基石是", "o": ["唯物史观和剩余价值学说", "空想社会主义", "阶级斗争学说", "进化论"], "a": 0, "e": "两大发现使社会主义从空想变为科学", "kp": "科学社会主义产生"}, {"q": "空想社会主义的主要局限是", "o": ["没有找到实现社会主义的社会力量和正确途径", "反对私有制", "主张消灭阶级", "批判资本主义"], "a": 0, "e": "看到了病，找不到药方", "kp": "空想社会主义"}, {"q": "社会主义从空想变为科学的标志是", "o": ["1848年《共产党宣言》发表", "1516年《乌托邦》", "19世纪三大工人起义", "巴黎公社"], "a": 0, "e": "《共产党宣言》标志科学社会主义诞生", "kp": "社会主义的发展"}, {"q": "苏东剧变的根本原因在于", "o": ["放弃马克思主义指导、背离社会主义道路", "外部渗透", "经济落后", "民族矛盾"], "a": 0, "e": "内因是根据，外因是条件", "kp": "社会主义的曲折"}, {"q": "造成社会主义发展道路多样性的原因不包括", "o": ["各国生产力发展水平完全相同", "历史文化传统不同", "所处发展阶段不同", "国际环境不同"], "a": 0, "e": "生产力水平恰恰不同，才是多样性根源", "kp": "社会主义道路多样性"}, {"q": "落后国家建设社会主义具有长期性和艰巨性，根本原因是", "o": ["生产力不发达", "人口太多", "外部封锁", "缺少经验"], "a": 0, "e": "社会主义必须建立在发达生产力基础上", "kp": "社会主义长期性"}, {"q": "共产主义的本质特征是", "o": ["物质财富极大丰富、人的自由全面发展", "平均分配", "消灭国家", "按劳分配"], "a": 0, "e": "共产主义是自由人的联合体", "kp": "共产主义社会"}, {"q": "实现共产主义是历史发展的必然趋势，其依据是", "o": ["生产力与生产关系矛盾运动的规律", "人的善良愿望", "领袖的设计", "外部力量的推动"], "a": 0, "e": "合规律性+合目的性", "kp": "共产主义的必然性"}, {"q": "资本主义终究要被社会主义所替代，根源在于", "o": ["生产社会化与生产资料私人占有的基本矛盾", "资本家的道德问题", "人口增长", "科技发展太快"], "a": 0, "e": "基本矛盾是资本主义无法自我解决的根本矛盾", "kp": "两个必然"}, {"q": "资本主义的历史局限性集中表现为", "o": ["生产资料私人占有与社会化大生产的矛盾", "生产效率低", "科技落后", "市场太小"], "a": 0, "e": "这是资本主义一切矛盾的根源", "kp": "资本主义基本矛盾"}, {"q": "二战后资本主义出现新变化的主要原因是", "o": ["科技进步、国家干预和工人斗争", "资本主义本质改变", "剥削消失", "计划取代市场"], "a": 0, "e": "新变化改变的是形式，不是本质", "kp": "当代资本主义新变化"}, {"q": "西方政治体制失灵的主要表现不包括", "o": ["全民平等参与决策", "金钱政治", "政党恶斗", "效率低下"], "a": 0, "e": "失灵恰恰说明不是全民平等参与", "kp": "西方政治体制"}, {"q": "推动经济全球化朝着正确方向发展，应当坚持", "o": ["合作共赢、开放包容", "零和博弈", "单边主义", "保护主义"], "a": 0, "e": "人类命运共同体理念", "kp": "经济全球化"}, {"q": "中国为经济全球化做出的贡献包括", "o": ["提出“一带一路”和构建人类命运共同体", "退出多边机制", "设置贸易壁垒", "只做商品出口"], "a": 0, "e": "共商共建共享", "kp": "中国的贡献"}, {"q": "正确认识21世纪世界社会主义的形势，应当看到", "o": ["已走出低潮、前景光明但道路曲折", "已经全面胜利", "仍处绝对低潮", "与资本主义完全趋同"], "a": 0, "e": "两个趋势：长期性+光明前景", "kp": "世界社会主义形势"}];
 
 /* ========== 渲染 ========== */
 function renderCpp(){
@@ -413,7 +546,7 @@ const ORDER=['cpp','eng','math','web','mar'];
 function flowState(){
   const s=stat(), list=load('wrong',[]);
   const steps=[
-    {k:'words',t:'背 10 个单词',m:'看中文 → 打勾 → 选义；错的词按 1/2/4/7/15 天回访（'+s.words+'/10）',done:s.words>=10,go:()=>{goTab('eng');startWords();}},
+    {k:'words',t:'背 30 个单词',m:'看中文 → 打勾 → 选义；错的词按 1/2/4/7/15 天回访（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
     {k:'quiz',t:'做题 10 道',m:'C++ / 高数 / 网页 / 马原 任选，错题自动收录（'+(s.ans||0)+'/10）',done:s.ans>=10,go:()=>goTab(ORDER[(s.ans||0)%ORDER.length])},
     {k:'redo',t:'错题重做',m:list.length?list.length+' 道待重做，答对移出':'错题本空的，可直接过',done:(s.redo>0),skip:list.length===0,go:()=>{goTab('wrong');redoOn=true;renderRedo();}},
     {k:'rev',t:'复盘 1 分钟',m:'口述今天错的 2 个点，定明天先做哪科',done:s.rev>0,go:()=>{bump('rev');toast('复盘完成，今天收工 ✅')}}
@@ -424,7 +557,7 @@ function paintFlow(){
   const {steps,cur,todo}=flowState();
   $('#flow').innerHTML=steps.map((s,i)=>'<div class="step '+(s.done?'done':(i===cur?'cur':''))+'"><div class="n">'+(s.done?'✓':(i+1))+'</div><div><b>'+s.t+(s.skip?' <span class="sub">（可跳过）</span>':'')+'</b><div class="sub">'+s.m+'</div></div></div>').join('');
   const pct=Math.round(steps.filter(s=>s.done&&!s.skip).length/(todo.length||1)*100);
-  $('#dayBar').style.width=pct+'%'; $('#dayPct').textContent='今日完成度 '+pct+'%';
+  $('#dayBar').style.width=pct+'%'; $('#dayPct').textContent='今日完成度 '+pct+'%'; if(pct>=100&&!load('confetti_'+dk(),false)){ save('confetti_'+dk(),true); confetti(); }
   $('#flowTag').textContent=steps.filter(x=>x.done&&!x.skip).length+'/'+todo.length;
   $('#nextBtn').textContent=cur<0?'今天完成 🎉':('第 '+(cur+1)+' 步：'+steps[cur].t+' →');
   $('#nextBtn').onclick=()=>{ if(cur<0){toast('今天收工，明天见');return} steps[cur].go(); };
@@ -454,7 +587,7 @@ $('#tSkip').onclick=()=>{save('dc_'+dk(),(load('dc_'+dk(),0)||0)+1);paintDC()};
 function paintDC(){ $('#dc').textContent='今天走神：'+(load('dc_'+dk(),0)||0)+' 次（记下来就行，不用自责）' }
 
 $('#hTitle').textContent='第 '+dayN()+' 天 · 复习';
-renderCpp();renderMath();renderWeb();renderMar();renderWrong();renderReads();renderEngStat();startWords();paintFlow();paintT();paintDC();
+renderCpp();renderMath();renderWeb();renderMar();renderWrong();renderReads();renderEngStat();renderBank();startWords();paintFlow();paintT();paintDC();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}) }
 </script>
 </body>
