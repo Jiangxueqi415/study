@@ -171,7 +171,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12s</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12u</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -889,12 +889,15 @@ function renderWeb(){ const box=$('#webq'); box.innerHTML=WEBQ.map((x,i)=>quizCa
 function renderMar(){ const box=$('#marq'); box.innerHTML=MARQ.map((x,i)=>quizCard(x,i,'马原',x.o)).join(''); bindQuiz(box,MARQ,'马原'); $('#marTag').textContent=MARQ.length+' 题'; }
 // 按天推进：今天读“第一篇没读完的”；4 篇读完后每天自动补一篇新文章（词用当天过关的词）
 function rdToday(){
-  const days=sortedDays(); const idx=days.indexOf(today());
-  const warm=CAT.length;
-  if(idx<=0) return 0;
+  // 第 1 天（首次打开）读热身第 1 篇；之后每天推进一篇
+  const t=dk();
+  const st=load('rdStart',null); if(!st) save('rdStart',t);
+  const base=load('rdStart',t);
+  const n=Math.round((new Date(t+'T00:00:00')-new Date(base+'T00:00:00'))/864e5);
+  let idx=Math.max(0,n);
   const first=RD.findIndex(d=>!load(rdDoneKey(RD.indexOf(d)),false));
-  if(first<0) return RD.length-1;
-  return Math.min(warm+idx-1, RD.length-1);
+  if(first>=0) idx=Math.min(idx, first);
+  return Math.min(Math.max(0,idx), RD.length-1);
 }
 function rdDoneKey(i){ return 'rd_'+i+'_done' }
 const CAT=[
