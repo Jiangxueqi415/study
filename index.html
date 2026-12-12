@@ -117,6 +117,7 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
 .wbig{font-size:38px;font-weight:800;text-align:center;margin:14px 0 2px;word-break:break-word;letter-spacing:.5px}
 .wbig.zh{font-size:27px;line-height:1.4}
 .wdef{text-align:center;font-size:19px;color:#e6edfa;margin:2px 0 6px;font-weight:600}
+.wstage{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(111,124,255,.14);color:#aeb6ff;font-size:11px}
 .wpos{text-align:center;color:#8d99ab;font-size:13px;margin:6px 0 16px}
 .wpos .spk{font-size:12px;padding:3px 8px;margin-left:6px}
 .wopt{display:block;width:100%;text-align:left;padding:14px 16px;margin:9px 0;border-radius:14px;border:1px solid #2a3346;background:#161c28;color:#e8eefb;font-size:15px;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s}
@@ -161,7 +162,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12f</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12g</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -520,14 +521,25 @@ function dueList(){
   }
   return out;
 }
-let queue=[], qi=0, retryN={};
-let wmode=load('wmode','mix'); if(['mix','c2e','e2c'].indexOf(wmode)<0) wmode='mix';
-function wType(){ return wmode==='mix' ? (Math.random()<0.5?'c2e':'e2c') : wmode }
-function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,t:wType(),learn:x.mode==='new'})); qi=0; retryN={}; renderWord(); }
-function requeue(i,t){
-  const n=retryN[i]||0;
+let queue=[], qi=0, retryN={}, undoStack=[];
+let wmode=load('wmode','both'); if(['both','c2e','e2c'].indexOf(wmode)<0) wmode='both';
+function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,plan:wmode,stage:0,learn:x.mode==='new',passed:false})); qi=0; retryN={}; undoStack=[]; renderWord(); }
+function curType(it){ return it.plan==='both' ? (it.stage?'e2c':'c2e') : it.plan }
+function snap(){ return {w:localStorage.getItem('st_words'),q:JSON.stringify(queue),qi:qi,r:JSON.stringify(retryN)} }
+function pushUndo(){ undoStack.push(snap()); if(undoStack.length>60) undoStack.shift(); }
+function undoStep(){
+  const sn=undoStack.pop();
+  if(!sn){ toast('已经是最开始那一步了'); return; }
+  if(sn.w===null) localStorage.removeItem('st_words'); else localStorage.setItem('st_words',sn.w);
+  queue=JSON.parse(sn.q); qi=sn.qi; retryN=JSON.parse(sn.r);
+  renderWord(); toast('已回到上一步');
+}
+function requeue(it){
+  const n=retryN[it.i]||0;
   if(n>=3){ toast('这个词已经问过 3 次，明天还会再来'); return; }
-  retryN[i]=n+1; queue.push({i:i,t:t,learn:false}); toast('记一下，本轮它还会再出现（还剩 '+(3-n)+' 次）');
+  retryN[it.i]=n+1;
+  queue.push({i:it.i,plan:it.plan,stage:it.stage,learn:false,passed:!!it.passed});
+  toast('记一下，本轮它还会再出现（还剩 '+(3-n)+' 次）');
 }
 function wOpts(i){
   const pos=WORDS[i][1];
@@ -536,6 +548,8 @@ function wOpts(i){
   return shuffle(pool).slice(0,3);
 }
 function wChip(k,label){ return '<button class="wchip '+(wmode===k?'on':'')+'" data-wm="'+k+'">'+label+'</button>' }
+function undoBtnHTML(){ return '<button class="btn ghost" data-act="undo"'+(undoStack.length?'':' disabled style="opacity:.4"')+'>← 上一步</button>' }
+function bindUndo(ctl){ const u=ctl.querySelector('[data-act="undo"]'); if(u) u.onclick=undoStep }
 function renderWord(){
   const box=$('#wordCard'), ctl=$('#wordBtns');
   const total=queue.length;
@@ -543,15 +557,20 @@ function renderWord(){
   if(qi>=total){
     box.innerHTML='<div class="wdone"><div style="font-size:40px">🎉</div><div class="wt">今天的单词过关了</div>'+
       '<div class="sub" style="margin-top:6px">明天按 1→2→4→7→15 天回访</div></div>';
-    ctl.innerHTML='<button class="btn" data-act="again">再刷一轮</button>';
-    ctl.querySelector('[data-act="again"]').onclick=startWords;
+    ctl.innerHTML='<button class="btn" data-act="again">再刷一轮</button>'+undoBtnHTML();
+    ctl.querySelector('[data-act="again"]').onclick=startWords; bindUndo(ctl);
     paintFlow(); return;
   }
-  const it=queue[qi], w=WORDS[it.i];
-  box.dataset.done='';
-  const head='<div class="wrow"><div class="wchips">'+wChip('mix','混合')+wChip('c2e','英 → 中')+wChip('e2c','中 → 英')+'</div>'+
+  const it=queue[qi], w=WORDS[it.i], t=curType(it);
+  box.dataset.done=''; box._check=null;
+  const head='<div class="wrow"><div class="wchips">'+wChip('both','两关都考')+wChip('c2e','只考选义')+wChip('e2c','只考拼写')+'</div>'+
     '<div class="wlabel">第 '+(qi+1)+' / '+total+' 个</div></div>';
-  box._check=null;
+  const bindChips=()=>box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{
+    wmode=b.dataset.wm; save('wmode',wmode);
+    if(qi<queue.length){ queue[qi].plan=wmode; if(wmode==='both') queue[qi].stage=0; }
+    renderWord();
+  });
+
   if(it.learn){
     box.innerHTML=head+'<div class="wlabel" style="margin-bottom:2px">新词 · 先认识一下</div>'+
       '<div class="wbig">'+esc(w[0])+'</div>'+
@@ -559,14 +578,16 @@ function renderWord(){
       '<div class="wdef">'+esc(w[2])+'</div>'+
       '<div class="wfb"><div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
     const sp=$('#spkBtn'); if(sp) sp.onclick=()=>speak(w[0]);
-    ctl.innerHTML='<button class="btn" data-act="learned">记住了，考我 →</button>';
-    ctl.querySelector('[data-act="learned"]').onclick=()=>{ it.learn=false; renderWord(); };
-    box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{ wmode=b.dataset.wm; save('wmode',wmode); if(wmode!=='mix'&&qi<queue.length) queue[qi].t=wmode; renderWord(); });
-    return;
+    ctl.innerHTML='<button class="btn" data-act="learned">记住了，考我 →</button>'+undoBtnHTML();
+    ctl.querySelector('[data-act="learned"]').onclick=()=>{ pushUndo(); it.learn=false; renderWord(); };
+    bindUndo(ctl); bindChips(); return;
   }
-  if(it.t==='c2e'){
+
+  const stageTag = it.plan==='both' ? '<span class="wstage">'+(it.stage?'第 2 关 · 拼写':'第 1 关 · 选义')+'</span>' : '';
+
+  if(t==='c2e'){
     const opts=shuffle([it.i].concat(wOpts(it.i)));
-    box.innerHTML=head+'<div class="wlabel">它是什么意思？</div>'+
+    box.innerHTML=head+'<div class="wlabel">它是什么意思？'+stageTag+'</div>'+
       '<div class="wbig">'+esc(w[0])+'</div>'+
       '<div class="wpos">'+esc(w[1])+'<button class="spk" id="spkBtn">🔊</button></div>'+
       '<div id="wopts">'+opts.map(k=>'<button class="wopt" data-pick="'+k+'">'+esc(WORDS[k][2])+'</button>').join('')+'</div>'+
@@ -575,48 +596,72 @@ function renderWord(){
     box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
       if(box.dataset.done) return; box.dataset.done='1';
       const pick=+b.dataset.pick, ok=pick===it.i;
+      pushUndo();
       box.querySelectorAll('[data-pick]').forEach(x=>{
         const k=+x.dataset.pick;
         if(k===it.i) x.classList.add('ok');
         else if(k===pick && !ok) x.classList.add('no');
       });
-      if(ok) markWord(it.i,true); else { markWord(it.i,false); requeue(it.i,it.t); }
-      $('#wfb').innerHTML='<div class="wfb '+(ok?'ok':'no')+'"><div class="k">'+(ok?'✅ 答对':'❌ 正确意思：<b>'+esc(w[2])+'</b>')+'</div>'+
-        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
-      ctl.innerHTML='<button class="btn" data-act="next">'+(ok?'下一个 →':'记住了，下一个 →')+'</button>';
-      ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
+      if(ok && it.plan==='both' && it.stage===0){
+        $('#wfb').innerHTML='<div class="wfb ok"><div class="k">✅ 选对了，下一关：看中文拼英文</div></div>';
+        ctl.innerHTML='<button class="btn" data-act="stage">继续 →</button>'+undoBtnHTML();
+        ctl.querySelector('[data-act="stage"]').onclick=()=>{ pushUndo(); it.stage=1; renderWord(); };
+      } else if(ok){
+        markWord(it.i,true); it.passed=true;
+        $('#wfb').innerHTML='<div class="wfb ok"><div class="k">✅ 过关：<b>'+esc(w[0])+'</b> '+esc(w[2])+'</div>'+
+          '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+        ctl.innerHTML='<button class="btn" data-act="next">下一个 →</button>'+undoBtnHTML();
+        ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
+      } else {
+        if(!it.passed) markWord(it.i,false);
+        requeue(it);
+        $('#wfb').innerHTML='<div class="wfb no"><div class="k">❌ 正确意思：<b>'+esc(w[2])+'</b></div>'+
+          '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+        ctl.innerHTML='<button class="btn" data-act="next">记住了，下一个 →</button>'+undoBtnHTML();
+        ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
+      }
+      bindUndo(ctl);
     });
-    ctl.innerHTML='<button class="btn ghost" data-act="skip">跳过</button>';
-  } else {
-    const hint=w[0][0]+'_'.repeat(Math.max(1,w[0].length-1));
-    box.innerHTML=head+'<div class="wlabel">拼出它的英文（首字母已给）</div>'+
-      '<div class="wbig zh">'+esc(w[2])+'</div>'+
-      '<div class="wpos">'+esc(w[1])+'　'+esc(w[4])+'</div>'+
-      '<input class="winp" id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="'+esc(hint)+'">'+
-      '<div id="wfb"></div>';
-    const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
-    const check=()=>{
-      if(box.dataset.done) return;
-      const v=(inp.value||'').trim().toLowerCase(); if(!v) return;
-      box.dataset.done='1';
-      const ok=v===w[0].toLowerCase();
-      inp.classList.add(ok?'ok':'no');
-      if(ok) markWord(it.i,true); else { markWord(it.i,false); requeue(it.i,it.t); }
-      $('#wfb').innerHTML='<div class="wfb '+(ok?'ok':'no')+'"><div class="k">'+(ok?'✅ 拼对了':'❌ 正确拼写：<b>'+esc(w[0])+'</b>')+'</div>'+
-        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
-      ctl.innerHTML='<button class="btn" data-act="next">'+(ok?'下一个 →':'记住了，下一个 →')+'</button>';
-      ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
-    };
-    box._check=check;
-    inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); if(box.dataset.done){ qi++; renderWord(); } else check(); } };
-    ctl.innerHTML='<button class="btn" data-act="check">检查</button><button class="btn ghost" data-act="skip">跳过</button>';
+    ctl.innerHTML='<button class="btn ghost" data-act="skip">跳过</button>'+undoBtnHTML();
+    ctl.querySelector('[data-act="skip"]').onclick=()=>{ qi++; renderWord(); };
+    bindUndo(ctl); bindChips(); return;
   }
-  box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{ wmode=b.dataset.wm; save('wmode',wmode); if(wmode!=='mix'&&qi<queue.length) queue[qi].t=wmode; renderWord(); });
-  ctl.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
-    const a=b.dataset.act;
-    if(a==='next'||a==='skip'){ qi++; renderWord(); }
-    else if(a==='check'&&box._check){ box._check(); }
-  });
+
+  const hint=w[0][0]+'_'.repeat(Math.max(1,w[0].length-1));
+  box.innerHTML=head+'<div class="wlabel">拼出它的英文（首字母已给）'+stageTag+'</div>'+
+    '<div class="wbig zh">'+esc(w[2])+'</div>'+
+    '<div class="wpos">'+esc(w[1])+'　'+esc(w[4])+'</div>'+
+    '<input class="winp" id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="'+esc(hint)+'">'+
+    '<div id="wfb"></div>';
+  const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
+  const check=()=>{
+    if(box.dataset.done) return;
+    const v=(inp.value||'').trim().toLowerCase(); if(!v) return;
+    box.dataset.done='1';
+    const ok=v===w[0].toLowerCase();
+    pushUndo();
+    inp.classList.add(ok?'ok':'no');
+    if(ok){
+      markWord(it.i,true); it.passed=true;
+      $('#wfb').innerHTML='<div class="wfb ok"><div class="k">✅ 过关：<b>'+esc(w[0])+'</b> '+esc(w[2])+'</div>'+
+        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+      ctl.innerHTML='<button class="btn" data-act="next">下一个 →</button>'+undoBtnHTML();
+    } else {
+      if(!it.passed) markWord(it.i,false);
+      requeue(it);
+      $('#wfb').innerHTML='<div class="wfb no"><div class="k">❌ 正确拼写：<b>'+esc(w[0])+'</b></div>'+
+        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+      ctl.innerHTML='<button class="btn" data-act="next">记住了，下一个 →</button>'+undoBtnHTML();
+    }
+    const nb=ctl.querySelector('[data-act="next"]'); if(nb) nb.onclick=()=>{ qi++; renderWord(); };
+    bindUndo(ctl);
+  };
+  box._check=check;
+  inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); if(box.dataset.done){ qi++; renderWord(); } else check(); } };
+  ctl.innerHTML='<button class="btn" data-act="check">检查</button><button class="btn ghost" data-act="skip">跳过</button>'+undoBtnHTML();
+  ctl.querySelector('[data-act="check"]').onclick=()=>{ if(box._check) box._check(); };
+  ctl.querySelector('[data-act="skip"]').onclick=()=>{ qi++; renderWord(); };
+  bindUndo(ctl); bindChips();
 }
 function markWord(i,ok){
   const st=wstate(), s=st[i]||{box:0,seen:0};
