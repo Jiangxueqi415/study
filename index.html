@@ -116,6 +116,7 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
 .wlabel{font-size:12px;color:#7d8899;letter-spacing:.4px}
 .wbig{font-size:38px;font-weight:800;text-align:center;margin:14px 0 2px;word-break:break-word;letter-spacing:.5px}
 .wbig.zh{font-size:27px;line-height:1.4}
+.wdef{text-align:center;font-size:19px;color:#e6edfa;margin:2px 0 6px;font-weight:600}
 .wpos{text-align:center;color:#8d99ab;font-size:13px;margin:6px 0 16px}
 .wpos .spk{font-size:12px;padding:3px 8px;margin-left:6px}
 .wopt{display:block;width:100%;text-align:left;padding:14px 16px;margin:9px 0;border-radius:14px;border:1px solid #2a3346;background:#161c28;color:#e8eefb;font-size:15px;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s}
@@ -160,7 +161,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12e</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12f</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -522,11 +523,11 @@ function dueList(){
 let queue=[], qi=0, retryN={};
 let wmode=load('wmode','mix'); if(['mix','c2e','e2c'].indexOf(wmode)<0) wmode='mix';
 function wType(){ return wmode==='mix' ? (Math.random()<0.5?'c2e':'e2c') : wmode }
-function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,t:wType()})); qi=0; retryN={}; renderWord(); }
+function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,t:wType(),learn:x.mode==='new'})); qi=0; retryN={}; renderWord(); }
 function requeue(i,t){
   const n=retryN[i]||0;
   if(n>=3){ toast('这个词已经问过 3 次，明天还会再来'); return; }
-  retryN[i]=n+1; queue.push({i:i,t:t}); toast('记一下，本轮它还会再出现（还剩 '+(3-n)+' 次）');
+  retryN[i]=n+1; queue.push({i:i,t:t,learn:false}); toast('记一下，本轮它还会再出现（还剩 '+(3-n)+' 次）');
 }
 function wOpts(i){
   const pos=WORDS[i][1];
@@ -551,6 +552,18 @@ function renderWord(){
   const head='<div class="wrow"><div class="wchips">'+wChip('mix','混合')+wChip('c2e','英 → 中')+wChip('e2c','中 → 英')+'</div>'+
     '<div class="wlabel">第 '+(qi+1)+' / '+total+' 个</div></div>';
   box._check=null;
+  if(it.learn){
+    box.innerHTML=head+'<div class="wlabel" style="margin-bottom:2px">新词 · 先认识一下</div>'+
+      '<div class="wbig">'+esc(w[0])+'</div>'+
+      '<div class="wpos">'+esc(w[1])+'<button class="spk" id="spkBtn">🔊</button></div>'+
+      '<div class="wdef">'+esc(w[2])+'</div>'+
+      '<div class="wfb"><div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+    const sp=$('#spkBtn'); if(sp) sp.onclick=()=>speak(w[0]);
+    ctl.innerHTML='<button class="btn" data-act="learned">记住了，考我 →</button>';
+    ctl.querySelector('[data-act="learned"]').onclick=()=>{ it.learn=false; renderWord(); };
+    box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{ wmode=b.dataset.wm; save('wmode',wmode); if(wmode!=='mix'&&qi<queue.length) queue[qi].t=wmode; renderWord(); });
+    return;
+  }
   if(it.t==='c2e'){
     const opts=shuffle([it.i].concat(wOpts(it.i)));
     box.innerHTML=head+'<div class="wlabel">它是什么意思？</div>'+
@@ -781,7 +794,7 @@ const ORDER=['cpp','eng','math','web','mar'];
 function flowState(){
   const s=stat(), list=load('wrong',[]);
   const steps=[
-    {k:'words',t:'背 30 个单词',m:'英→中 / 中→英 交替出题；答错的词本轮塞回队尾，过关数只认真答对的（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
+    {k:'words',t:'背 30 个单词',m:'新词先看一遍再考；英→中 / 中→英 交替出题，答错的本轮塞回队尾（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
     {k:'quiz',t:'做题 10 道',m:'C++ / 高数 / 网页 / 马原 任选，错题自动收录（'+(s.ans||0)+'/10）',done:s.ans>=10,go:()=>goTab(ORDER[(s.ans||0)%ORDER.length])},
     {k:'redo',t:'错题重做',m:list.length?list.length+' 道待重做，答对移出':'错题本空的，可直接过',done:(s.redo>0),skip:list.length===0,go:()=>{goTab('wrong');redoOn=true;renderRedo();}},
     {k:'rev',t:'复盘 1 分钟',m:'口述今天错的 2 个点，定明天先做哪科',done:s.rev>0,go:()=>{bump('rev');toast('复盘完成，今天收工 ✅')}}
