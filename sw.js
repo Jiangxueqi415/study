@@ -1,4 +1,4 @@
-const CACHE = 'study-v26';
+const CACHE = 'study-v27';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png'];
 
 self.addEventListener('install', e => {
