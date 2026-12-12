@@ -458,11 +458,19 @@ function dueList(){
   }
   return out;
 }
-let queue=[], qi=0, curPhase='card', marked=false;
-function startWords(){ queue=dueList().slice(0,30); qi=0; curPhase='card'; marked=false; renderWord(); }
+let queue=[], qi=0, curPhase='card', marked=false, retryN={};
+function startWords(){ queue=dueList().slice(0,30); qi=0; curPhase='card'; marked=false; retryN={}; renderWord(); }
+// 没记住的词：塞回队尾，本轮最多再问 3 次；仍没记住就等明天（间隔复习会再来）
+function requeue(i){
+  const n=retryN[i]||0;
+  if(n>=3){ toast('这个词已经问过 3 次，明天还会再来'); return; }
+  retryN[i]=n+1;
+  queue.push({i:i,mode:'retry'});
+  toast('记一下，'+(3-n)+' 次之内它还会再出现');
+}
 function renderWord(){
   const box=$('#wordCard'), btns=$('#wordBtns');
-  $('#dueTag').textContent=Math.max(0,queue.length-qi)+' 待学';
+  $('#dueTag').textContent=Math.max(0,queue.length-qi)+' 待学'+(Object.keys(retryN).length?' · 复现中 '+Object.keys(retryN).length:'');
   if(qi>=queue.length){
     box.innerHTML='<div style="padding:16px 0;text-align:center"><div style="font-size:34px">🎉</div><div style="margin-top:6px">今天的词全部过关</div><div class="sub" style="margin-top:4px">明天回访：间隔 1→2→4→7→15 天</div></div>';
     btns.innerHTML='<button class="btn" id="againBtn">再刷一轮</button>';
@@ -483,10 +491,10 @@ function renderWord(){
     box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
       '<div class="zh">'+esc(w[2])+'</div>'+
       '<div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
-      '<div class="sub" style="text-align:center;margin-top:8px">看懂了吗？打勾 = 今天算记住</div>';
+      '<div class="sub" style="text-align:center;margin-top:8px">认识 → 进拼写关；不认识 → 稍后再来一遍（同一轮最多 3 次）</div>';
     btns.innerHTML='<button class="btn" id="knowBtn">认识了 ✓</button><button class="btn ghost" id="noBtn">还不认识 ✗</button>';
     $('#knowBtn').onclick=()=>{ curPhase='spell'; renderWord(); };
-    $('#noBtn').onclick=()=>{ markWord(it.i,false); curPhase='answer'; renderWord(); };
+    $('#noBtn').onclick=()=>{ markWord(it.i,false); requeue(it.i); curPhase='answer'; renderWord(); };
   } else if(curPhase==='spell'){
     const hint=w[0][0]+'_'.repeat(Math.max(0,w[0].length-1));
     box.innerHTML='<div class="sub" style="text-align:center">看中文，拼出英文（首字母已给）</div>'+
@@ -502,7 +510,7 @@ function renderWord(){
       if(!v) return;
       const ok=v===w[0].toLowerCase();
       if(ok){ inp.style.borderColor='#37d67a'; $('#spellFb').innerHTML='<span style="color:#37d67a">✅ 拼对了，记得牢</span>'; markWord(it.i,true); }
-      else { inp.style.borderColor='#ff7b7b'; $('#spellFb').innerHTML='<span style="color:#ff9b9b">❌ 正确拼写 '+esc(w[0])+'</span>　<span class="sub">'+esc(w[2])+'</span>'; markWord(it.i,false); }
+      else { inp.style.borderColor='#ff7b7b'; $('#spellFb').innerHTML='<span style="color:#ff9b9b">❌ 正确拼写 '+esc(w[0])+'</span>　<span class="sub">'+esc(w[2])+'</span>'; markWord(it.i,false); requeue(it.i); }
       btns.innerHTML='<button class="btn" id="nxtBtn">'+(ok?'下一个 →':'记住，下一个 →')+'</button>';
       $('#nxtBtn').onclick=next;
     };
@@ -511,7 +519,7 @@ function renderWord(){
   } else if(curPhase==='answer'){
     box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
       '<div class="zh">'+esc(w[2])+'</div><div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
-      '<div class="sub" style="text-align:center;margin-top:8px">记一下就好，明天回访还会再问它</div>';
+      '<div class="sub" style="text-align:center;margin-top:8px">记一下，稍后还会再问它（本轮还剩 '+(3-(retryN[it.i]||0))+' 次）</div>';
     btns.innerHTML='<button class="btn" id="nxtBtn">下一个 →</button>';
     $('#nxtBtn').onclick=()=>{ qi++; curPhase='card'; marked=false; renderWord(); };
   } else {
@@ -535,7 +543,10 @@ function renderWord(){
 function markWord(i,ok){
   const st=wstate(), s=st[i]||{box:0,seen:0};
   s.box=ok?Math.min(5,(s.box||0)+1):0; s.last=dk(); s.seen=(s.seen||0)+1;
-  st[i]=s; save('words',st); bump('words'); renderEngStat();
+  st[i]=s; save('words',st);
+  if(ok) bump('words');           // 只有过关才算「今日过关」
+  else bump('wordTry');           // 只是尝试过
+  renderEngStat();
 }
 
 function renderBank(){
