@@ -65,6 +65,8 @@ nav b{display:block;font-size:16px;line-height:1.3}
 .step.cur{animation:glow 2.6s ease-in-out infinite}
 .step.done .n{animation:pop .35s ease}
 main section.on{animation:fadeUp .26s ease both}
+main section.on>.card{animation-name:fadeUp}
+main section:not(.on) .card,main section:not(.on) .step{animation:none!important;opacity:1}
 .bar i{transition:width .45s cubic-bezier(.2,.8,.2,1)}
 .opt{transition:transform .12s ease,border-color .18s,background .18s}
 .opt:active{transform:scale(.985)}
@@ -565,7 +567,7 @@ function paintFlow(){
 }
 function goTab(t){
   $$('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
-  $$('main section').forEach(s=>s.classList.remove('on'));
+  $$('main section').forEach(s=>{s.classList.remove('on');s.style.animation='none';void s.offsetWidth;s.style.animation='';s.querySelectorAll('.card,.step').forEach(el=>{el.style.animation='none';void el.offsetWidth;el.style.animation='';});});
   const el=$('#t-'+t); if(el) el.classList.add('on');
   window.scrollTo({top:0,behavior:'smooth'});
   if(t==='wrong'){ renderWrong(); renderRedo(); }
