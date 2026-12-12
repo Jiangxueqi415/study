@@ -171,7 +171,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12k</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12q</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -886,9 +886,21 @@ function renderMath(){
 }
 function renderWeb(){ const box=$('#webq'); box.innerHTML=WEBQ.map((x,i)=>quizCard(x,i,'网页',x.o)).join(''); bindQuiz(box,WEBQ,'网页'); $('#webTag').textContent=WEBQ.length+' 题'; }
 function renderMar(){ const box=$('#marq'); box.innerHTML=MARQ.map((x,i)=>quizCard(x,i,'马原',x.o)).join(''); bindQuiz(box,MARQ,'马原'); $('#marTag').textContent=MARQ.length+' 题'; }
-let rdI=0, rdLevel='zh';
+// 按天推进：今天读“第一篇没读完的”；4 篇读完后每天自动补一篇新文章（词用当天过关的词）
+function rdToday(){
+  const first=RD.findIndex(d=>!load(rdDoneKey(RD.indexOf(d)),false));
+  return first<0 ? RD.length-1 : first;
+}
+function rdDoneKey(i){ return 'rd_'+i+'_done' }
+let rdI=(function(){const st=load('rdIdx',-1);return (st>=0&&st<RD.length)?st:rdToday()})(), rdLevel='zh';
+function doneCount(d){
+  const box=$('#reads'); if(!box) return 0;
+  const t=box.querySelectorAll('.rdqitem[data-done]').length;
+  return load(rdDoneKey(RD.indexOf(d)),false)?d.q.length:t;
+}
 function renderReads(){
   const box=$('#reads'); if(!box) return;
+  if(!box.dataset.inited){ box.dataset.inited='1'; const st=load('rdIdx',-1); if(st>=0&&st<RD.length) rdI=st; }
   const d=RD[rdI]||RD[0];
   const lvBtns=['en','hint','zh','all'].map(k=>'<button class="wchip '+(rdLevel===k?'on':'')+'" data-rdlv="'+k+'">'+({en:'只看英文',hint:'可点生词',zh:'显示中文',all:'中英对照'})[k]+'</button>').join('');
   const paras=d.p.map((t,i)=>{
@@ -903,12 +915,18 @@ function renderReads(){
     '<div class="wchips" style="margin:6px 0 10px">'+lvBtns+'</div>'+
     '<div class="rdtext">'+paras+'</div>'+
     (rdLevel==='zh'?'<div class="sub" style="margin:4px 0 10px">👆 点这里切「只看英文」自己先读一遍；读不懂再点「可点生词」查词</div>':'')+
-    '<div class="rdq"><div class="wlabel">读完做 '+d.q.length+' 道题（按文章内容判断）</div>'+
+    '<div class="rdq"><div class="wlabel">读完做 '+d.q.length+' 道题（按文章内容判断 · '+doneCount(d)+'/'+d.q.length+'）</div>'+
     d.q.map((x,qi)=>'<div class="q rdqitem" data-rdq="'+qi+'"><p><b>'+(qi+1)+'.</b> '+esc(x.q)+'</p>'+
       '<div>'+x.o.map((o,k)=>'<button class="opt" data-oi="'+k+'">'+esc(o)+'</button>').join('')+'</div>'+
       '<div class="fb"></div><div class="revbox"></div></div>').join('')+'</div>';
   box.querySelectorAll('[data-rdlv]').forEach(b=>b.onclick=e=>{ e.preventDefault(); rdLevel=b.dataset.rdlv; renderReads(); });
   box.querySelectorAll('.rdwrd').forEach(w=>w.onclick=e=>{ e.preventDefault(); e.stopPropagation(); w.classList.toggle('on'); });
+  if(!box.querySelector('.rdqitem[data-done]')){
+    const todayI=rdToday();
+    const prog='今日阅读：'+(load(rdDoneKey(todayI),false)?'✅ 已读完':'待读 第 '+(todayI+1)+'/'+RD.length+' 篇');
+    const tagEl=document.querySelector('#readBox summary');
+    if(tagEl) tagEl.innerHTML='阅读练习 · '+prog+' · '+esc(d.t.split(' · ').pop())+' <span class="tag">'+d.q.length+' 题</span>';
+  }
   box.querySelectorAll('.rdqitem').forEach(item=>{
     const qi=+item.dataset.rdq, x=d.q[qi];
     item.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
@@ -922,14 +940,23 @@ function renderReads(){
       const bb=item.querySelector('[data-rdrev]');
       bb.onclick=()=>{ const show=rv.style.display==='none'; rv.style.display=show?'block':'none'; bb.textContent=show?'收起解析':'看解析'; };
       if(!ok) bb.click();
-      const wrap=item.closest('.card'); const done=box.querySelectorAll('.rdqitem[data-done]').length;
+      const done=box.querySelectorAll('.rdqitem[data-done]').length; box.dataset.allDone=done;
+      const lbl=box.querySelector('.rdq .wlabel'); if(lbl) lbl.textContent='读完做 '+d.q.length+' 道题（按文章内容判断 · '+done+'/'+d.q.length+'）';
+      { const tg=document.querySelector('#readBox summary .tag'); if(tg) tg.textContent='已做 '+done+'/'+d.q.length; }
+      if(done===d.q.length && !load(rdDoneKey(RD.indexOf(d)),false)){
+        save(rdDoneKey(RD.indexOf(d)),true); bump('read');
+        save('rdIdx', rdI);
+        setTimeout(()=>{ try{ const bx=$('#reads'); bx.dataset.allDone=d.q.length; bx.dataset.inited='1'; rdI=todayI; const sm=document.querySelector('#readBox summary'); if(sm) sm.innerHTML='阅读练习 · 今日阅读：✅ 已读完（'+(todayI+1)+'/'+RD.length+'） <span class="tag">已读</span>'; }catch(e){} toast('今天这篇读完了 ✅ 明天的下一篇已解锁'); }, 350);
+      }
       const tag=$('#readTag'); if(tag) tag.textContent='Unit '+(d.t.match(/Unit (\d+)/)||[,'1'])[1]+' · '+done+'/'+d.q.length;
-      if(done===d.q.length) bump('read');
+
     });
   });
   const tag=$('#readTag'); if(tag) tag.textContent='Unit '+(d.t.match(/Unit (\d+)/)||[,'1'])[1]+' · '+d.q.length+' 题';
   const sm=document.querySelector('#readBox summary');
-  if(sm) sm.innerHTML='阅读练习（'+d.t.replace(/^Unit (\d+) · /,'Unit $1 · ')+'） <span class="tag" id="readTag">'+(d.q.length)+' 题</span>';
+  const todayI2=rdToday();
+  const doneT=load(rdDoneKey(todayI2),false);
+  if(sm) sm.innerHTML='阅读练习 · 今日：'+(doneT?'✅ 已读完':'第 '+(todayI2+1)+'/'+RD.length+' 篇')+' · '+esc(d.t.split(' · ').pop())+' <span class="tag">[今日'+(doneT?'已读':'待读')+'] '+(d.q.length)+' 题</span>';
   const nav=document.querySelector('#rdNav');
   if(nav) nav.innerHTML='<div class="row" style="gap:8px"><button class="btn ghost" id="rdPrev">← 上一篇</button><button class="btn ghost" id="rdNext">下一篇 →</button><span class="sub" style="align-self:center">'+(rdI+1)+' / '+RD.length+'</span></div>';
   const pv=document.querySelector('#rdPrev'), nx=document.querySelector('#rdNext');
