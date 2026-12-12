@@ -48,6 +48,12 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#12151d;borde
 nav button{flex:1 0 auto;min-width:50px;background:none;border:0;color:var(--dim);font-size:11px;padding:5px 2px;border-radius:10px}
 nav button.on{color:#fff;background:#1d2434}
 nav b{display:block;font-size:16px;line-height:1.3}
+@media (max-width:380px){
+  nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;overflow:hidden;padding:3px 3px calc(3px + env(safe-area-inset-bottom))}
+  nav button{min-width:0;font-size:10.5px;padding:3px 0}
+  nav b{font-size:14px;line-height:1.2}
+  body{padding-bottom:118px}
+}
 .bar{height:6px;background:#242c3d;border-radius:6px;overflow:hidden;margin:8px 0 2px}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
 .toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(20px);background:#2b3448;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
@@ -109,6 +115,12 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
     </div>
     <div class="sub" style="text-align:center;margin-top:8px" id="dc">今天走神：0 次（记下来就行，不用自责）</div>
   </div>
+  <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
+  <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。</div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
+    <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
+  </div>
 </section>
 
 <section id="t-eng">
@@ -130,6 +142,8 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
   <div class="card"><h3>第1章 · 选择题 <span class="tag">12 题</span></h3><div id="cppq"></div></div>
   <div class="card"><h3>第1章 · 判断题 <span class="tag">8 题</span></h3><div id="cpptf"></div></div>
   <div class="card"><h3>第2章 · 数据类型与表达式 <span class="tag">50 题</span></h3><div class="sub">答案取学生版教材参考答案</div><div id="cpp2q"></div></div>
+  <div class="card"><h3>第3章 · 基本输入输出 <span class="tag">15 题</span></h3><div class="sub">答案取学生版第3章复习题参考答案（1-5 ABDDC 6-10 ACBBC 11-15 BCBDB）</div><div id="cpp3q"></div></div>
+  <div class="card"><h3>第3章 · 填空速记 <span class="tag">10 条</span></h3><div class="sub">点「看答案」自测，写完再翻</div><div id="cpp3f"></div></div>
   <div class="row" style="justify-content:flex-end"><button class="btn ghost nextSub">下一科 →</button></div>
 </section>
 
@@ -204,6 +218,69 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 const stat=()=>load('stat_'+dk(),{ans:0,ok:0,words:0,redo:0,rev:0});
 const bump=(k,n=1)=>{const s=stat();s[k]=(s[k]||0)+n;save('stat_'+dk(),s);paintFlow()};
 
+/* ========== 历史 / 统计 / 备份 ========== */
+const hist=()=>load('hist',{});
+function recToday(){
+  const s=stat(), h=hist(), d=dk();
+  const row=h[d]||{w:0,q:0,c:0,p:0};
+  row.w=s.words||0; row.q=s.ans||0; row.c=s.ok||0;
+  const f=flowState(); row.p=Math.round(f.steps.filter(x=>x.done&&!x.skip).length/(f.todo.length||1)*100);
+  h[d]=row; save('hist',h); return row;
+}
+const subStat=()=>load('subStat',{});
+function bumpSub(sub,ok){ const a=subStat(); a[sub]=a[sub]||{q:0,c:0}; a[sub].q++; if(ok)a[sub].c++; save('subStat',a); }
+const SUBNAME={cpp:'C++',math:'高数',web:'网页',mar:'马原',eng:'英语'};
+function renderStats(){
+  const row=recToday(), h=hist();
+  const days=[]; for(let i=6;i>=0;i--){ days.push(dk(new Date(Date.now()-i*864e5))); }
+  const cur=days[days.length-1];
+  let streak=0;
+  for(let i=0;i<365;i++){
+    const d=dk(new Date(Date.now()-i*864e5)), r=h[d];
+    const ok=r && ((r.p||0)>=50 || (r.q||0)>=10 || (r.w||0)>=10);
+    if(ok){ streak++; continue; }
+    if(i===0){ continue; }
+    break;
+  }
+  $('#streakTag').textContent=streak+' 天';
+  const max=Math.max(20,...days.map(d=>(h[d]||{}).p||0));
+  const bars=days.map(d=>{
+    const p=(h[d]||{}).p||0, on=d===cur;
+    return '<div style="flex:1;text-align:center"><div style="height:58px;display:flex;align-items:flex-end"><i style="display:block;width:100%;height:'+Math.max(4,p/max*54)+'px;background:'+(on?'var(--accent)':'#2a3550')+';border-radius:4px 4px 0 0;transition:height .4s"></i></div><div class="sub" style="font-size:10px;margin-top:4px">'+d.slice(5)+'</div></div>';
+  }).join('');
+  const ss=subStat();
+  const rows=Object.keys(SUBNAME).map(k=>{
+    const v=ss[k];
+    if(!v||!v.q) return '<div class="kv"><span>'+SUBNAME[k]+'</span><span class="sub">还没做</span></div>';
+    const ac=Math.round(v.c/v.q*100);
+    return '<div class="kv"><span>'+SUBNAME[k]+'</span><span>'+v.q+' 题 · 正确率 <b style="color:'+(ac>=70?'#37d67a':'#ff9b9b')+'">'+ac+'%</b></span></div>';
+  }).join('');
+  $('#stats').innerHTML='<div style="display:flex;gap:5px;align-items:flex-end;margin:4px 0 8px">'+bars+'</div>'+
+    '<div class="sub" style="margin-bottom:8px">今天完成度 '+row.p+'%　做题 '+(row.q||0)+' 道（对 '+(row.c||0)+'）　过关单词 '+(row.w||0)+'</div>'+rows;
+}
+function doExport(){
+  const o={app:'study-site',v:1,at:new Date().toISOString(),data:{}};
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf('st_')===0) o.data[k]=localStorage.getItem(k); }
+  const str=JSON.stringify(o);
+  try{
+    const b=new Blob([str],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='复习进度-'+dk()+'.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }catch(e){}
+  $('#impArea').style.display='block'; $('#impArea').value=str;
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(str).then(()=>toast('已下载，同时复制到剪贴板'),()=>toast('已下载 JSON 文件')); }
+  else toast('已下载 JSON 文件');
+}
+function doImport(){
+  const t=($('#impArea').value||'').trim();
+  if(!t){ $('#impArea').style.display='block'; toast('先粘贴导出的内容'); return; }
+  let o; try{ o=JSON.parse(t) }catch(e){ toast('格式不对，要粘整段 JSON'); return; }
+  const data=o.data||o; let n=0;
+  Object.keys(data).forEach(k=>{ if(k.indexOf('st_')===0){ const v=data[k]; localStorage.setItem(k, typeof v==='string'?v:JSON.stringify(v)); n++; } });
+  toast('已恢复 '+n+' 项，正在刷新');
+  setTimeout(()=>location.reload(),800);
+}
+
 function addWrong(subject,q,opts,a,e){
   const list=load('wrong',[]);const key=subject+'|'+q.slice(0,24);
   if(!list.some(w=>w.key===key)){list.push({key,subject,q,o:opts,a,e,at:dk()});save('wrong',list)}
@@ -227,7 +304,7 @@ function bindQuiz(box,items,subject){
         qEl.querySelectorAll('.opt').forEach((b,i)=>{ if(i===item.a)b.classList.add('ok') });
         if(!ok) btn.classList.add('no');
         qEl.querySelector('.fb').innerHTML=(ok?'✅ 答对':'❌ 答案 '+('ABCD'[item.a]))+(item.e?'　'+esc(item.e):'');
-        bump('ans'); if(ok) bump('ok');
+        bump('ans'); if(ok) bump('ok'); bumpSub(subject,ok);
         const key=subject+'|'+item.q.slice(0,24);
         if(!ok) addWrong(subject,item.q,item.o,item.a,item.e);
         else { save('wrong',load('wrong',[]).filter(w=>w.key!==key)); renderWrong(); }
@@ -356,7 +433,17 @@ sustainable|adj.|可持续的|sustainable development|可持续发展
 global|adj.|全球的|global warming|全球变暖
 climate|n.|气候|climate change|气候变化
 reduce|v.|减少|reduce waste|减少浪费
-awareness|n.|意识|raise awareness of|提高对…的意识`;
+awareness|n.|意识|raise awareness of|提高对…的意识
+reputation|n.|名声，声誉|build a good reputation|树立良好声誉
+ancestor|n.|祖先，祖宗|respect our ancestors|尊敬祖先
+festival|n.|节日|the Mid-Autumn Festival|中秋节
+custom|n.|风俗，习惯|local customs|当地风俗
+ceremony|n.|仪式，典礼|a wedding ceremony|婚礼仪式
+generation|n.|一代人|the young generation|年轻一代
+tradition|n.|传统|keep the tradition alive|让传统延续
+symbol|n.|象征|a symbol of good luck|好运的象征
+heritage|n.|遗产|cultural heritage|文化遗产
+attraction|n.|吸引力，景点|a tourist attraction|旅游景点`;
 const WORDS = WRAW.trim().split(String.fromCharCode(10)).filter(Boolean).map(l => l.split('|'));
 const EBB=[0,1,2,4,7,15];
 const wstate=()=>load('words',{});
@@ -398,8 +485,35 @@ function renderWord(){
       '<div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
       '<div class="sub" style="text-align:center;margin-top:8px">看懂了吗？打勾 = 今天算记住</div>';
     btns.innerHTML='<button class="btn" id="knowBtn">认识了 ✓</button><button class="btn ghost" id="noBtn">还不认识 ✗</button>';
-    $('#knowBtn').onclick=()=>{ markWord(it.i,true); qi++; curPhase='card'; marked=false; renderWord(); };
-    $('#noBtn').onclick=()=>{ markWord(it.i,false); marked=true; box.dataset.done=''; curPhase='quiz'; renderWord(); };
+    $('#knowBtn').onclick=()=>{ curPhase='spell'; renderWord(); };
+    $('#noBtn').onclick=()=>{ markWord(it.i,false); curPhase='answer'; renderWord(); };
+  } else if(curPhase==='spell'){
+    const hint=w[0][0]+'_'.repeat(Math.max(0,w[0].length-1));
+    box.innerHTML='<div class="sub" style="text-align:center">看中文，拼出英文（首字母已给）</div>'+
+      '<div style="font-size:22px;font-weight:700;margin:8px 0;text-align:center">'+esc(w[2])+'</div>'+
+      '<div class="sub" style="letter-spacing:3px;text-align:center">'+esc(hint)+'</div>'+
+      '<input id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1px solid #2a3550;background:#0f131b;color:#fff;font-size:20px;text-align:center;letter-spacing:1px">'+
+      '<div class="fb" id="spellFb" style="text-align:center;margin-top:8px"></div>'+
+      '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="chkBtn">检查</button></div>';
+    const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
+    const next=()=>{ qi++; curPhase='card'; marked=false; renderWord(); };
+    const check=()=>{
+      const v=(inp.value||'').trim().toLowerCase().replace(/\s+/g,' ');
+      if(!v) return;
+      const ok=v===w[0].toLowerCase();
+      if(ok){ inp.style.borderColor='#37d67a'; $('#spellFb').innerHTML='<span style="color:#37d67a">✅ 拼对了，记得牢</span>'; markWord(it.i,true); }
+      else { inp.style.borderColor='#ff7b7b'; $('#spellFb').innerHTML='<span style="color:#ff9b9b">❌ 正确拼写 '+esc(w[0])+'</span>　<span class="sub">'+esc(w[2])+'</span>'; markWord(it.i,false); }
+      btns.innerHTML='<button class="btn" id="nxtBtn">'+(ok?'下一个 →':'记住，下一个 →')+'</button>';
+      $('#nxtBtn').onclick=next;
+    };
+    $('#chkBtn').onclick=check;
+    inp.onkeydown=e=>{ if(e.key==='Enter'){ const nb=btns.querySelector('#nxtBtn'); if(nb) nb.click(); else check(); } };
+  } else if(curPhase==='answer'){
+    box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
+      '<div class="zh">'+esc(w[2])+'</div><div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
+      '<div class="sub" style="text-align:center;margin-top:8px">记一下就好，明天回访还会再问它</div>';
+    btns.innerHTML='<button class="btn" id="nxtBtn">下一个 →</button>';
+    $('#nxtBtn').onclick=()=>{ qi++; curPhase='card'; marked=false; renderWord(); };
   } else {
     const others=shuffle(WORDS.map((x,i)=>i).filter(i=>i!==it.i)).slice(0,3);
     const opts=shuffle([it.i].concat(others));
@@ -497,12 +611,52 @@ const WEBQ=[
 const MARQ=[{"q": "马克思主义哲学的直接理论来源是", "o": ["德国古典哲学", "英国古典政治经济学", "法国空想社会主义", "古希腊哲学"], "a": 0, "e": "黑格尔辩证法+费尔巴哈唯物主义", "kp": "马克思主义的理论来源"}, {"q": "世界的真正统一性在于它的", "o": ["物质性", "运动性", "规律性", "可知性"], "a": 0, "e": "世界的本原是物质", "kp": "世界的物质统一性"}, {"q": "唯物辩证法的实质和核心是", "o": ["对立统一规律", "质量互变规律", "否定之否定规律", "联系的观点"], "a": 0, "e": "矛盾规律是辩证法的实质和核心", "kp": "辩证法三大规律"}, {"q": "实践是认识的基础，表现在", "o": ["实践是认识的来源、动力、目的和检验标准", "实践即认识", "认识决定实践", "实践只有一种形式"], "a": 0, "e": "四个“是”要一起记", "kp": "实践与认识"}, {"q": "矛盾的两个基本属性是", "o": ["同一性和斗争性", "普遍性和特殊性", "主要和次要", "内因和外因"], "a": 0, "e": "同一性指相互依存，斗争性指相互排斥", "kp": "矛盾的属性"}, {"q": "意识的本质是", "o": ["人脑的机能、客观世界的主观映象", "物质本身", "感觉的总和", "绝对精神"], "a": 0, "e": "意识是人脑对客观存在的主观反映", "kp": "意识的本质"}, {"q": "社会存在与社会意识的关系是", "o": ["社会存在决定社会意识", "社会意识决定社会存在", "二者互不相干", "社会意识总超前"], "a": 0, "e": "这是唯物史观与唯心史观的分水岭", "kp": "唯物史观基本原理"}, {"q": "生产力中最活跃的因素是", "o": ["劳动者", "劳动资料", "劳动对象", "生产工具"], "a": 0, "e": "劳动者是生产力的主导", "kp": "生产力要素"}, {"q": "商品的价值量由什么决定", "o": ["社会必要劳动时间", "个别劳动时间", "使用价值", "供求关系"], "a": 0, "e": "个别劳动时间只决定个别价值", "kp": "劳动价值论"}, {"q": "剩余价值的源泉是", "o": ["雇佣工人的剩余劳动", "资本家的投资", "流通中的涨价", "机器效率"], "a": 0, "e": "剩余价值在流通中实现，在生产中创造", "kp": "剩余价值理论"}, {"q": "资本主义经济危机的实质是", "o": ["生产相对过剩", "生产绝对过剩", "消费不足", "货币短缺"], "a": 0, "e": "不是东西太多，是穷人买不起", "kp": "资本主义基本矛盾"}, {"q": "人民群众是历史的", "o": ["创造者", "旁观者", "被动者", "工具"], "a": 0, "e": "物质财富、精神财富都由人民创造", "kp": "人民群众史观"}, {"q": "辩证否定的实质是", "o": ["扬弃", "全盘否定", "全盘肯定", "循环"], "a": 0, "e": "既克服又保留", "kp": "辩证法否定观"}, {"q": "认识过程的第二次飞跃指", "o": ["从认识到实践", "从实践到认识", "从感性到理性", "从理性到感性"], "a": 0, "e": "第二次飞跃比第一次更重要", "kp": "认识的两次飞跃"}, {"q": "唯物史观与唯心史观的根本分歧在于是否承认", "o": ["社会存在决定社会意识", "人的作用", "阶级斗争", "科技作用"], "a": 0, "e": "历史观的根本问题", "kp": "两种历史观"}, {"q": "科学社会主义的理论基石是", "o": ["唯物史观和剩余价值学说", "空想社会主义", "阶级斗争学说", "进化论"], "a": 0, "e": "两大发现使社会主义从空想变为科学", "kp": "科学社会主义产生"}, {"q": "空想社会主义的主要局限是", "o": ["没有找到实现社会主义的社会力量和正确途径", "反对私有制", "主张消灭阶级", "批判资本主义"], "a": 0, "e": "看到了病，找不到药方", "kp": "空想社会主义"}, {"q": "社会主义从空想变为科学的标志是", "o": ["1848年《共产党宣言》发表", "1516年《乌托邦》", "19世纪三大工人起义", "巴黎公社"], "a": 0, "e": "《共产党宣言》标志科学社会主义诞生", "kp": "社会主义的发展"}, {"q": "苏东剧变的根本原因在于", "o": ["放弃马克思主义指导、背离社会主义道路", "外部渗透", "经济落后", "民族矛盾"], "a": 0, "e": "内因是根据，外因是条件", "kp": "社会主义的曲折"}, {"q": "造成社会主义发展道路多样性的原因不包括", "o": ["各国生产力发展水平完全相同", "历史文化传统不同", "所处发展阶段不同", "国际环境不同"], "a": 0, "e": "生产力水平恰恰不同，才是多样性根源", "kp": "社会主义道路多样性"}, {"q": "落后国家建设社会主义具有长期性和艰巨性，根本原因是", "o": ["生产力不发达", "人口太多", "外部封锁", "缺少经验"], "a": 0, "e": "社会主义必须建立在发达生产力基础上", "kp": "社会主义长期性"}, {"q": "共产主义的本质特征是", "o": ["物质财富极大丰富、人的自由全面发展", "平均分配", "消灭国家", "按劳分配"], "a": 0, "e": "共产主义是自由人的联合体", "kp": "共产主义社会"}, {"q": "实现共产主义是历史发展的必然趋势，其依据是", "o": ["生产力与生产关系矛盾运动的规律", "人的善良愿望", "领袖的设计", "外部力量的推动"], "a": 0, "e": "合规律性+合目的性", "kp": "共产主义的必然性"}, {"q": "资本主义终究要被社会主义所替代，根源在于", "o": ["生产社会化与生产资料私人占有的基本矛盾", "资本家的道德问题", "人口增长", "科技发展太快"], "a": 0, "e": "基本矛盾是资本主义无法自我解决的根本矛盾", "kp": "两个必然"}, {"q": "资本主义的历史局限性集中表现为", "o": ["生产资料私人占有与社会化大生产的矛盾", "生产效率低", "科技落后", "市场太小"], "a": 0, "e": "这是资本主义一切矛盾的根源", "kp": "资本主义基本矛盾"}, {"q": "二战后资本主义出现新变化的主要原因是", "o": ["科技进步、国家干预和工人斗争", "资本主义本质改变", "剥削消失", "计划取代市场"], "a": 0, "e": "新变化改变的是形式，不是本质", "kp": "当代资本主义新变化"}, {"q": "西方政治体制失灵的主要表现不包括", "o": ["全民平等参与决策", "金钱政治", "政党恶斗", "效率低下"], "a": 0, "e": "失灵恰恰说明不是全民平等参与", "kp": "西方政治体制"}, {"q": "推动经济全球化朝着正确方向发展，应当坚持", "o": ["合作共赢、开放包容", "零和博弈", "单边主义", "保护主义"], "a": 0, "e": "人类命运共同体理念", "kp": "经济全球化"}, {"q": "中国为经济全球化做出的贡献包括", "o": ["提出“一带一路”和构建人类命运共同体", "退出多边机制", "设置贸易壁垒", "只做商品出口"], "a": 0, "e": "共商共建共享", "kp": "中国的贡献"}, {"q": "正确认识21世纪世界社会主义的形势，应当看到", "o": ["已走出低潮、前景光明但道路曲折", "已经全面胜利", "仍处绝对低潮", "与资本主义完全趋同"], "a": 0, "e": "两个趋势：长期性+光明前景", "kp": "世界社会主义形势"}];
 
 /* ========== 渲染 ========== */
+const CPP3=[
+{q:'输入输出时需要包含哪个头文件',o:['iostream','iomanip','istream','ostream'],a:0,kp:'cin、cout 定义在 iostream 中'},
+{q:'C++ 中用于格式化输入输出的头文件是',o:['iostream','iomanip','istream','ostream'],a:1,kp:'setw、setprecision 这些操纵符在 iomanip'},
+{q:'流程控制语句的三种基本控制结构中，不属于的是',o:['顺序结构','选择结构','循环结构','计算结构'],a:3,kp:'三种基本结构＝顺序、选择、循环'},
+{q:'对语句 cout<<endl<<x; 的各组成部分，叙述错误的是',o:['cout 是一个输出流对象','endl 的作用是输出回车换行','x 是一个变量','<< 称作提取运算符'],a:3,e:'>> 才是提取运算符，<< 是插入运算符'},
+{q:'下列有关输入、输出的说法错误的是',o:['C++ 语言本身没有提供输入输出语句','输入输出通过流对象 cin 和 cout 实现','函数 putchar() 只能输出字符型变量的内容','函数 getchar() 一次只能输入一个字符'],a:2,e:'putchar() 可以输出 int 参数对应的字符'},
+{q:'ios 中提供格式控制的标志位里，转换为十六进制形式的是',o:['hex','oct','dec','left'],a:0,kp:'hex 十六进制 / oct 八进制 / dec 十进制'},
+{q:'通过 cin 为多个变量输入数据时，不能用什么分隔多个数据',o:['制表符','空格','逗号','回车'],a:2,kp:'空白字符都算分隔，逗号不算'},
+{q:'关于输入输出格式说明符，说法错误的是',o:['%d 是 int 的格式符','float 和 double 输入格式符都可以是 %f','float 和 double 输出格式符都可以是 %f','%x 是 int 的十六进制输出格式符'],a:1,e:'double 输入必须用 %lf'},
+{q:'以下关于输入输出的说法错误的是',o:['用 C 输入输出函数要加 #include<stdio.h>','scanf("%d",&a) 中的 & 表示取地址，可以省略','printf("%5d",a) 表示输出占 5 列','printf("%5.3f",a) 表示保留 3 位小数、整个占 5 列'],a:1,e:'& 是取地址符，scanf 里不能省'},
+{q:'float x=3.14159; printf("%.3f",x); 的输出结果是',o:['3.14','3.141','3.142','3.1'],a:2,kp:'%.3f 四舍五入保留 3 位小数'},
+{q:'int a,b; cin>>a>>b; 键盘输入 10 20（两个空格），则',o:['a=10，b 随机','a=10，b=20','程序编译报错','a=1020，b 随机'],a:1,kp:'cin 用空白分隔，连续多个空格算一个'},
+{q:'关于 endl 和换行符，说法正确的是',o:['两者完全一样，可以无条件互换','endl 只输出换行符','endl 换行并且刷新缓冲区，换行符只换行','换行符不能放在 cout 中使用'],a:2,kp:'endl = 换行 + flush'},
+{q:'char s[30]; cin>>s; 输入 Hello World（中间一个空格），s 得到的是',o:['Hello World','Hello','World','读入全部，空格被替换成结束符'],a:1,kp:'cin>> 遇到空白就停'},
+{q:'下列关于 cin、cout 的说法错误的是',o:['使用它们需要 #include <iostream>','cin>> 读字符串遇空格、制表符、换行终止','cin.getline() 可以读取含空格的整行','cout 输出后程序一定立刻把内容显示到屏幕'],a:3,e:'cout 先写缓冲区，endl 或程序结束才上屏'},
+{q:'cin.getline(s,30); 输入 I love C++，正确的是',o:['只能读到 I','可以完整读取 I love C++，空格被读入','遇到空格立即结束','最多读 29 个有效字符且不会自动结束'],a:1,kp:'getline 按行读，空格是普通字符'}
+];
+const CPP3F=[
+{q:'使用 setw、setprecision 等格式控制符，需要包含头文件（  ）',a:'iomanip'},
+{q:'cout << setw(6) << 123; 中 setw(6) 的作用是设置（  ），只对紧接着的一次输出生效',a:'输出域宽'},
+{q:'默认浮点数用普通记数法输出；加上（  ）之后按固定小数形式输出',a:'fixed'},
+{q:'setprecision(n) 不加 fixed 时，n 表示（  ）；搭配 fixed 时表示小数位数',a:'有效数字的总位数'},
+{q:'控制输出左对齐的操纵符是（  ），右对齐是（  ）',a:'left / right'},
+{q:'即使小数部分为 0 也要显示小数点，使用的操纵符是（  ）',a:'showpoint'},
+{q:'cin>> 默认跳过空白；不想跳过空白字符要用（  ）',a:'noskipws'},
+{q:'cout << fixed << setprecision(3) << 3.14; 输出结果是（  ）',a:'3.140'},
+{q:'cout << left << setw(8) << "hi"; 中 hi 靠左，后面自动补（  ）填满 8 列',a:'空格'},
+{q:'能刷新输出缓冲区并换行的操纵符是（  ）；而换行符只换行、不强制刷新',a:'endl'}
+];
+
 function renderCpp(){
   const box=$('#cppq'); box.innerHTML=CPPQ.map((x,i)=>quizCard(x,i,'C++',x.o)).join(''); bindQuiz(box,CPPQ,'C++');
   const tf=CPPTF.map(x=>({q:x.q,o:['错','对'],a:x.a,e:x.e}));
   const tb=$('#cpptf'); tb.innerHTML=tf.map((x,i)=>quizCard(x,i,'C++判',x.o)).join('').replace(/data-oi="0"/g,'data-oi="0"');
   bindQuiz(tb,tf,'C++判');
   const b2=$('#cpp2q'); b2.innerHTML=CPP2.map((x,i)=>quizCard(x,i,'C++2',x.o)).join(''); bindQuiz(b2,CPP2,'C++2');
+  const b3=$('#cpp3q'); if(b3){ b3.innerHTML=CPP3.map((x,i)=>quizCard(x,i,'C++3',x.o)).join(''); bindQuiz(b3,CPP3,'C++3'); }
+  const f3=$('#cpp3f');
+  if(f3){ f3.innerHTML=CPP3F.map((x,i)=>'<div class="q"><p><b>'+(i+1)+'.</b> '+esc(x.q)+'</p>'+
+      '<button class="btn ghost" data-rev="'+i+'" style="padding:5px 10px;font-size:13px">看答案</button>'+
+      '<span class="sub" data-ans="'+i+'" style="display:none;margin-left:8px">'+esc(x.a)+'</span></div>').join('');
+    f3.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>{
+      const a=f3.querySelector('[data-ans="'+b.dataset.rev+'"]'); if(!a) return;
+      const show=a.style.display==='none'; a.style.display=show?'inline':'none'; b.textContent=show?'收起':'看答案';
+    });
+  }
 }
 function renderMath(){
   $('#mi').innerHTML=MI.map((m,i)=>'<div class="q"><p><b>'+(i+1)+'.</b> '+esc(m[0])+' = ?</p><div class="fb"><button class="spk" data-ans="'+i+'">看答案</button> <span id="mi'+i+'"></span></div></div>').join('');
@@ -536,7 +690,7 @@ function renderRedo(){
       qEl.querySelectorAll('.opt').forEach((b,j)=>{ if(j===w.a)b.classList.add('ok') });
       if(!ok) btn.classList.add('no');
       qEl.querySelector('.fb').textContent=ok?'✅ 过关，已移出错题本':'❌ 再记：'+('ABCD'[w.a])+'　'+(w.e||'');
-      bump('ans'); if(ok){ bump('ok'); bump('redo'); save('wrong',load('wrong',[]).filter(x=>x.key!==w.key)); }
+      bump('ans'); bumpSub((w.key||'').split('|')[0]||'red',ok); if(ok){ bump('ok'); bump('redo'); save('wrong',load('wrong',[]).filter(x=>x.key!==w.key)); }
     });
   });
 }
@@ -548,7 +702,7 @@ const ORDER=['cpp','eng','math','web','mar'];
 function flowState(){
   const s=stat(), list=load('wrong',[]);
   const steps=[
-    {k:'words',t:'背 30 个单词',m:'看中文 → 打勾 → 选义；错的词按 1/2/4/7/15 天回访（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
+    {k:'words',t:'背 30 个单词',m:'看中文 → 打勾 → 拼写关；错的词按 1/2/4/7/15 天回访（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
     {k:'quiz',t:'做题 10 道',m:'C++ / 高数 / 网页 / 马原 任选，错题自动收录（'+(s.ans||0)+'/10）',done:s.ans>=10,go:()=>goTab(ORDER[(s.ans||0)%ORDER.length])},
     {k:'redo',t:'错题重做',m:list.length?list.length+' 道待重做，答对移出':'错题本空的，可直接过',done:(s.redo>0),skip:list.length===0,go:()=>{goTab('wrong');redoOn=true;renderRedo();}},
     {k:'rev',t:'复盘 1 分钟',m:'口述今天错的 2 个点，定明天先做哪科',done:s.rev>0,go:()=>{bump('rev');toast('复盘完成，今天收工 ✅')}}
@@ -588,8 +742,9 @@ $('#tReset').onclick=()=>{clearInterval(tid);tid=null;left=25*60;paintT();$('#tS
 $('#tSkip').onclick=()=>{save('dc_'+dk(),(load('dc_'+dk(),0)||0)+1);paintDC()};
 function paintDC(){ $('#dc').textContent='今天走神：'+(load('dc_'+dk(),0)||0)+' 次（记下来就行，不用自责）' }
 
+$('#expBtn').onclick=doExport;$('#impBtn').onclick=doImport;
 $('#hTitle').textContent='第 '+dayN()+' 天 · 复习';
-renderCpp();renderMath();renderWeb();renderMar();renderWrong();renderReads();renderEngStat();renderBank();startWords();paintFlow();paintT();paintDC();
+renderCpp();renderMath();renderWeb();renderMar();renderWrong();renderReads();renderEngStat();renderBank();startWords();paintFlow();paintT();paintDC();renderStats();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}) }
 </script>
 </body>
