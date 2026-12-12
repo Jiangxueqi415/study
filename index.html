@@ -36,6 +36,8 @@ main section{display:none}main section.on{display:block}
 .opt{text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:14px}
 .opt.ok{border-color:var(--ok);background:#17352a}
 .opt.no{border-color:var(--bad);background:#3a1d1d}
+.rev{margin-top:8px;padding:8px 10px;border-left:3px solid #3b4355;background:#161a23;border-radius:8px;font-size:13px;line-height:1.6}
+.rev b{color:#6ee7b7;margin-right:4px}
 .fb{margin-top:8px;font-size:13px;color:var(--dim);min-height:18px}
 .q{padding:12px 0;border-bottom:1px dashed var(--line)}
 .q:last-child{border-bottom:0}
@@ -281,9 +283,9 @@ function doImport(){
   setTimeout(()=>location.reload(),800);
 }
 
-function addWrong(subject,q,opts,a,e){
+function addWrong(subject,q,opts,a,e,k){
   const list=load('wrong',[]);const key=subject+'|'+q.slice(0,24);
-  if(!list.some(w=>w.key===key)){list.push({key,subject,q,o:opts,a,e,at:dk()});save('wrong',list)}
+  const o0=list.find(w=>w.key===key); if(o0){o0.e=e||o0.e;o0.k=k||o0.k} else list.push({key,subject,q,o:opts,a,e,k,at:dk()}); save('wrong',list);
   renderWrong();
 }
 function quizCard(item,idx,subject,opts){
@@ -303,16 +305,25 @@ function bindQuiz(box,items,subject){
         const pick=+btn.dataset.oi, ok=pick===item.a;
         qEl.querySelectorAll('.opt').forEach((b,i)=>{ if(i===item.a)b.classList.add('ok') });
         if(!ok) btn.classList.add('no');
-        qEl.querySelector('.fb').innerHTML=(ok?'✅ 答对':'❌ 答案 '+('ABCD'[item.a]))+(item.e?'　'+esc(item.e):'');
+        const RV=exOf(subject,idx,item);
+        qEl.querySelector('.fb').innerHTML=(ok?'✅ 答对':'❌ 答案 '+('ABCD'[item.a]))+revHtml(RV[0],RV[1]);
         bump('ans'); if(ok) bump('ok'); bumpSub(subject,ok);
         const key=subject+'|'+item.q.slice(0,24);
-        if(!ok) addWrong(subject,item.q,item.o,item.a,item.e);
-        else { save('wrong',load('wrong',[]).filter(w=>w.key!==key)); renderWrong(); }
+        if(!ok){
+          addWrong(subject,item.q,item.o,item.a,RV[0],RV[1]);
+          const same=box.querySelectorAll('.q[data-q="'+idx+'"]').length;
+          if(same<3){ const w=document.createElement('div'); w.innerHTML=quizCard(item,idx,subject,item.o); box.appendChild(w.firstElementChild); bindQuiz(box,items,subject); toast('这题本轮再做 1 次（第 '+same+' 遍）') }
+          else toast('这题已问过 3 遍，明天再来');
+        } else { save('wrong',load('wrong',[]).filter(w=>w.key!==key)); renderWrong(); }
       };
     });
   });
 }
 
+const EX={"cpp": [["main 的位置不影响执行，程序入口固定是 main", "执行入口是 main，位置随意；但为可读性常把 main 放最前或最后"], ["一个程序只能有一个 main，多个 main 会重定义", "必须有且只有一个 main；语句/声明以分号结束；/* */ 是多行注释"], ["cin/cout 由库提供，语言本身没有 I/O 语句；注释不参与编译，拼写错误编译器不管", "C++ 核心无输入输出，靠 iostream 库；注释被预处理剔除"], ["C++ 同时支持面向过程和面向对象（还支持泛型）", "C 是结构化/面向过程，C++ 在其上加入类、继承、多态、模板"], ["CPU 只认机器指令（0/1 编码），其他语言都要翻译", "机器语言是唯一能直接执行的语言"], ["C++ 由 C 发展而来，几乎兼容 C 的全部语法", "C++ 是 C 的超集（大部分），C 程序多可直接编译"], ["函数体是一对花括号 {}", "{} 界定函数体/语句块；\"\" 是字符串，[] 是下标，() 是参数表"], ["语句以分号结束（预处理指令、块右括号后除外）", "分号是语句终止符；#include 等预处理行不加分号"], ["/* … */ 是多行注释，// 是单行注释", "// 只到行尾；/* */ 可跨行且不能嵌套"], ["程序由一个或多个函数组成，其中必须有 main", "函数是 C++ 程序的基本单位，执行从 main 开始"], ["变量先定义（声明类型）后使用，名字不能数字开头、不能重名", "定义时分配存储并确定类型；同一作用域内不能重名"], ["#include <iostream> 把输入输出流库的头文件包含进来", "iostream 提供 cin/cout/endl；不包含就无法标准 I/O"]], "tf": [["对；main 是程序入口", "程序总是从 main 开始，其他函数由 main 调用"], ["错；只能有一个 main", "多个 main 会重定义/链接冲突"], ["对；注释可写在任何位置，编译时被忽略", "注释不参与编译，位置任意"], ["对；C++ 区分大小写，A 与 a 不同", "标识符大小写敏感"], ["对；普通语句以分号结束", "预处理指令和块尾 } 例外"], ["错；// 只作用到行尾，跨行要用 /* */", "单行注释以换行结束"], ["错；大部分兼容但不是全部（void* 隐式转换、关键字冲突等）", "C++ 对 C 做了加强和少量不兼容改动"], ["错；编译器只查语法，逻辑错误靠测试/人看", "编译期能发现语法与类型错误，发现不了逻辑错误"]], "cpp2": [["unsigned 只能修饰整型（short/int/long/char），不能修饰 float", "浮点只有 float/double/long double，没有 unsigned float"], ["结构体是构造类型，由用户定义；基本类型只有整型/字符型/浮点型/布尔型", "基本类型是语言内置的，结构体是复合类型"], ["用 const 或 #define 定义的符号常量在程序中不可修改", "变量先定义后使用、可初始化、可改名可读性都是对的，但不能改符号常量"], ["1.023456789 是双精度字面量，赋给 double 不丢精度；int/char 会截断，float 会丢精度", "浮点字面量默认 double，float 需加 f 后缀"], ["PI 未定义就是未声明的标识符；#define/#const/字面量才是常量", "常量有字面常量、符号常量（#define、const）两种"], ["变量声明用逗号分隔、分号结尾；全角冒号/句号都不合法", "同类变量可一次声明：char a, b, c;"], ["每个变量都要有类型或同一 int 后逐个赋初值；a=b=c=5 里 b、c 未定义", "定义并初始化：int a=5,b=5,c=5;"], ["字符以 ASCII 码（整数）形式存储：A→65，a→97，0→48", "char 本质是 1 字节整数"], ["字符常量用单引号括一个字符；\"A\" 是字符串，'65' 是多字符，A 是标识符", "单引号=字符常量，双引号=字符串常量"], ["科学计数法指数必须是整数；123f 合法（float 后缀），2.3E5 合法", "指数部分不能带小数点"], ["转义序列要用单引号括起，且 \\045 是八进制 37（%）；双引号括起来是字符串", "\\ 开头 + 规定的转义字符才合法"], ["八进制转义只能用 0-7，出现 8/9 非法；\\n \\t 合法，\\065 是字符 5（八进制 65）", "转义写法：\\n \\t \\\\ \\\" \\0 和 \\ooo(八进制)、\\xhh"], ["要表示一个反斜杠字符，必须写成 '\\\\'（两个反斜杠）", "反斜杠是转义引导符，自己也要被转义"], ["\"a+b=12\\n\\t\" 的有效字符：a + b = 1 2（6 个）+ \\n + \\t = 8", "转义序列算 1 个字符；字符串末尾还有 \\0"], ["\\010 是一个八进制转义的单个字符（退格），char 只存 1 个字符", "char 变量只能存一个字符（1 字节）"], ["\"x\" 是字符串常量（含结束符 \\0），'x' 才是字符常量", "双引号→字符串，单引号→字符"], ["a*b 在分母必须先除后乘：(3xy)/(ab) = 3*x*y/a/b；写成 3*x*y/a*b 会变成乘以 b", "C++ 无隐式乘号，除法按从左到右结合"], ["a=5 时 a%2=1；a/2=2；--a 后 6-4=2；a>3?2:1=2；只有 b=a%2 得 1", "% 是取余，整除用 /，三目 ?: 与 -- 前置都参与求值"], ["char→int→float，混合运算自动向高类型转换，最高类型是 float", "隐式类型转换：低精度向高精度提升"], ["b%=2 → b=5%2=1，再 a*=1 → a=1，整个表达式值 1", "复合赋值从右向左结合，结果是赋值后的值"], ["两个 int 相除取整：i/j = 2/3 = 0", "整型除法直接舍去小数，不四舍五入"], ["a/b = 8/5 = 1（整除），1+0.4=1.4，赋给 int 截断为 1", "int 与 double 混合结果为 double，赋值给 int 会截断"], ["a++3 缺运算符、i+ 不完整、\"a\"=b 左值非法；a+=b 合法", "表达式要满足运算符和操作数规则"], ["赋值号左边必须能写（左值）；x++ 是合法表达式", "自增/自减可用于变量，不能给表达式赋值"], ["a-=a*a → a=3-9=-6；再 a+=a → a=-6+(-6)=-12（复合赋值从右向左）", "a+=a-=a*a 解析为 a+=(a-=(a*a))"], ["赋值运算符 = 优先级最低（低于 ++、%、()）", "优先级：() > ++/-- > * / % > + - > 关系 > 逻辑 > ?: > 赋值"], ["a=2+3=5；a*2*2=20（乘法同级左结合）", "先算初始化表达式，再从左到右乘"], ["5.0+2.0 是 double 相加（浮点加），5+2 是 int 相加（整数加）", "运算符\"+\"在不同类型上含义不同（重载思想）"], ["x/y 中 y 是 double，x 自动提升，29/6.0 = 4.83333（double）", "只要有一个操作数是 double，结果就是 double"], ["两个 int 相除只取整数部分：29/6 = 4", "整型除法截断；要小数需先转 double"], ["b/a = 5/3 = 1（整除），再赋给 float 得 1，输出 1", "整除先发生，赋值转换在后"], ["x%=y+z → x=x%(5+5)=5%10=5", "复合赋值右侧整体先算，%= 作用后仍是 5"], ["能被 3 整除等价于余数为 0：x%3==0；x/3==0 只在 x<3 时成立", "整除判断用取余"], ["x+y=9.8，(int) 强制转换截断取整为 9", "(int) 直接舍去小数，不四舍五入"], ["4/6=0（int），乘 (int)4.6=4 仍为 int；结果类型看最高类型，全 int → int", "类型提升规则：char<short<int<long<float<double"], ["m/(int)n = 9/2 = 4（整数除法）；(int)m/n=(9)/2.5=3.6；(int)(m/n)=3", "要整除就把另一个也转成 int"], ["a<b<c → (5<4)<3 → 0<3 → 1；a>b>c → (5>4)>3 → 1>3 → 0", "关系运算从左向右结合，结果 0/1 再参与比较"], ["关系表达式的结果是 0 或 1（int/bool）", "关系运算返回逻辑值"], ["区间判断必须写成 x>=a && x<=b；连写 a<=x<=b 等价于 (a<=x)<=b 恒真", "C++ 不支持 Python 式链式比较"], ["逻辑或用 ||；and/&& 是逻辑与，or 不是关键字", "逻辑运算：&& 与、|| 或、! 非"], ["范围判断要用 &&，& 是按位与", "判断范围必须用逻辑与，不能只写一个 &"], ["范围判断要用 &&，& 是按位与", "判断范围必须用逻辑与"], ["逻辑运算的对象可以是任何标量，C++ 约定 0 假、非 0 真", "0 为假，非 0（含负数）为真"], ["a=2,b=3,c=4：a==1 为 0，&& 左边假 → 整体 0；(a<b)&&!c||1 得 1；a&&b 得 1", "&& 左边为 0 就短路，整体为 0"], ["x-- 先用 1 作为真；短路后 ++y 不执行，表达式值 1", "|| 左边为真则右边不求值（短路求值）"], ["++x 为 2 为真，后面不执行；x+y = 2+1 = 3", "|| 短路；&& 优先级高于 ||"], ["x=0,y=1：x||y → 0||1 = 1", "或运算只要有一个真就是真"], ["!x=0，y-- 先用 1 为真 → 0||1 = 1", "! 优先级高于 ||；后置 -- 先用后减"], ["m=(a>b) → 1>2 为 0，短路后 n=c>d 不执行，n 保持 2", "&& 左边为 0 时右侧不执行"], ["x>=y(35>=0)真 && ch<'B'(65<66)真 → 真；|| 后仍为 1", "字符比较比的是 ASCII 码"]], "cpp3": [["iostream 是所有流对象（cin/cout）的定义所在", "iostream 基本 I/O；iomanip 格式控制；fstream 文件"], ["iomanip 提供 setw/setprecision/fixed 等操纵符", "iostream 管流对象，iomanip 管格式"], ["三种基本结构是顺序、选择、循环，「计算结构」不属于", "任何程序都可由这三种结构组合而成"], ["<< 是插入运算符（输出），>> 才是提取运算符（输入）", "endl 换行并刷新；x 是被输出变量"], ["putchar 的参数是 int，可输出任意字符码对应的字符", "putchar('A') 输出 A；一次只能输出一个字符"], ["hex 让整数以十六进制输出", "hex/oct/dec 切换进制；uppercase 统一大写"], ["cin>> 以空白（空格、Tab、回车）分隔，逗号不是分隔符", "输入数字/字符串用空白分隔；逗号会被当非法字符"], ["double 输入必须用 %lf（printf 输出可用 %f）", "scanf 的 double 用 %lf，float 用 %f"], ["scanf 的 & 不能省略，否则把值当地址写坏内存", "scanf 要变量地址；数组名本身是地址可省 &"], ["%.3f 保留三位小数并四舍五入：3.14159→3.142", "格式串 %.nf 控制小数位数"], ["两个数字用空白隔开，cin 依次读入", "cin>>a>>b 按空白切分；多余空格/回车被跳过"], ["endl 换行并刷新缓冲区；'\\n' 只换行", "需要立刻显示（如调试）用 endl 或 flush"], ["cin>> 遇空格停止，只读到 Hello", "读含空格的整行要用 cin.getline 或 getline(cin,s)"], ["cout 先写缓冲区，endl/flush/程序结束才真正输出", "缓冲区提升效率；调试输出记得加 endl"], ["getline 读整行，空格是普通字符，直到换行或满 29 个字符", "cin.getline(数组, 长度) 读一行并自动加 \\0"]], "cpp3f": [["iomanip 提供 setw/setprecision 等操纵符", "iostream 基本 I/O，iomanip 格式控制"], ["setw(n) 设置下一次输出的最小宽度，不足补空格", "域宽只对紧接着的一次 << 生效，每次都要写"], ["fixed 让浮点数按小数点后固定位数输出", "默认是普通记数法（可能科学计数法）"], ["不加 fixed 时 setprecision(n) 指有效数字，加 fixed 指小数位", "cout<<setprecision(5)<<3.14159 输出 3.1416"], ["left 左对齐、right 右对齐（配合 setw 使用）", "默认右对齐；可用 setfill 换填充字符"], ["showpoint 强制显示小数点（即使小数部分为 0）", "3.0 默认输出 3，加 showpoint 后输出 3.0"], ["noskipws 让 >> 不跳过空白", "默认 skipws：读入时跳过空格/回车/Tab"], ["fixed + setprecision(3) → 3.140", "fixed 强制 3 位小数，不足补 0"], ["默认用空格填充到 8 列", "setfill('*') 可换成星号等字符"], ["endl = '\\n' + flush，换行同时刷新缓冲区", "flush 单独也能刷新但不换行"]], "math": [["幂函数公式 n=3 → x⁴/4", "∫xⁿdx = xⁿ⁺¹/(n+1)+C（n≠−1）"], ["1/x 的原函数是 ln|x|", "基本积分表里唯一必须加绝对值的公式"], ["eˣ 求导、积分都不变", "∫eˣdx=eˣ+C；∫aˣdx=aˣ/lna+C"], ["cos 的积分是 sin", "∫cos x dx = sin x + C"], ["sin 的积分是 −cos", "∫sin x dx = −cos x + C"], ["凑微分：d(x²)=2x dx，2x 与 dx 配成 d(x²)", "∫f(φ(x))φ'(x)dx=∫f(u)du，u=φ(x)"], ["换元 u=3x+1，dx=du/3，得 u⁶/18", "(ax+b)ⁿ 积分=(ax+b)ⁿ⁺¹/(a(n+1))"], ["分部积分：u=lnx, dv=x dx", "∫u dv = uv − ∫v du（反对幂指三：谁先当 u）"], ["1/(1+x²) 的原函数是 arctan", "背下 arctan、arcsin 两条公式"], ["不定积分是函数族，必须 +C", "定积分有上下限，结果才是数，不加 C"]], "web": [["margin:0 auto 让块级元素左右自动外边距从而水平居中；text-align 只管盒内行内内容", "块级居中：定宽 + margin:0 auto；行内居中：text-align"], ["li.item 表示「既是 li 又带 class=item」", "类选择器 .item；标签.类 取交集；#id 选 id"], ["alt 是替代文本，图片加载失败或读屏时显示", "alt 还影响 SEO 与无障碍"], ["box-sizing:border-box 让 width 含 padding 和 border，总宽就是 200", "默认 content-box：width 只算内容，总宽=内容+内边距+边框"], ["clear:both 清除左右浮动对该元素的影响", "浮动脱离文档流导致父元素高度塌陷，需 clearfix"], ["p 是块级元素，独占一行且可设宽高", "块级：div/p/h1/ul；行内：span/a；替换元素：img"], ["absolute 相对最近的 position 非 static 的祖先定位", "无已定位祖先时相对初始包含块（页面）定位"], ["flex 一行搞定并排等宽、自适应和垂直对齐", "display:flex + 子项 flex:1；float 要清浮动"]], "mar": [["马哲直接来源是德国古典哲学（黑格尔辩证法 + 费尔巴哈唯物主义）", "三大来源：德国古典哲学、英国古典政治经济学、法国空想社会主义"], ["世界统一于物质，物质是唯一本原", "物质第一性、意识第二性"], ["对立统一规律是唯物辩证法的实质和核心", "三大规律：对立统一、质量互变、否定之否定"], ["实践是认识的来源、动力、目的和检验标准", "实践决定认识，认识反作用于实践"], ["矛盾两个基本属性：同一性、斗争性", "同一性=相互依存与转化；斗争性=相互排斥"], ["意识是人脑的机能，是客观世界的主观映象", "意识是物质的产物，又反作用于物质"], ["社会存在决定社会意识，社会意识具有相对独立性", "唯物史观的基本问题"], ["劳动者是生产力中最活跃的因素", "生产力=劳动者+劳动资料+劳动对象"], ["商品价值量由社会必要劳动时间决定", "商品二因素：使用价值与价值"], ["剩余价值来源于雇佣工人的剩余劳动", "剩余价值率 m/v；绝对/相对剩余价值"], ["资本主义经济危机实质是生产相对过剩", "根源于生产社会化与私人占有的基本矛盾"], ["人民群众是历史的创造者", "群众观点与群众路线"], ["辩证否定的实质是扬弃，既克服又保留", "否定之否定，事物螺旋式上升"], ["第二次飞跃：从认识到实践（第一次是实践到认识）", "两次飞跃：感性→理性→实践"], ["根本分歧：是否承认社会存在决定社会意识", "唯物史观 vs 唯心史观"], ["科学社会主义两大理论基石：唯物史观和剩余价值学说", "马克思一生两大发现"], ["空想社会主义没有找到实现社会主义的社会力量和正确途径", "社会主义从空想到科学靠两大发现"], ["1848 年《共产党宣言》发表标志科学社会主义诞生", "《乌托邦》是空想社会主义代表作"], ["苏东剧变根本原因是放弃马克思主义、背离社会主义道路", "内因是根本，外因是条件"], ["不包括「生产力发展水平完全相同」——差异恰恰是多样性来源", "多样性来自国情、历史、发展阶段、国际环境"], ["根本原因是生产力不发达，所以根本任务是发展生产力", "社会主义初级阶段理论"], ["共产主义本质特征：物质财富极大丰富、人的自由全面发展", "共产主义是自由人联合体"], ["依据是生产力与生产关系矛盾运动的规律", "两个必然：资本主义必然灭亡、社会主义必然胜利"], ["根源是生产社会化与生产资料私人占有的基本矛盾", "基本矛盾决定历史趋势"], ["集中表现为私人占有与社会化大生产的矛盾", "历史局限性是基本矛盾的表现"], ["原因是科技进步、国家干预和工人斗争", "新变化没有改变资本主义本质"], ["不包括「全民平等参与决策」；失灵表现为金钱政治、政党恶斗、效率低下", "西方民主的阶级实质"], ["坚持合作共赢、开放包容（不是零和博弈、单边主义）", "全球化方向：开放、包容、普惠、平衡、共赢"], ["提出「一带一路」和构建人类命运共同体", "中国为全球治理提供的方案"], ["已走出低潮、前景光明但道路曲折", "两个必然与两个决不会"]]};
+const EXMAP={'C++':'cpp','C++判':'tf','C++2':'cpp2','C++3':'cpp3','高数':'math','网页':'web','马原':'mar'};
+function exOf(subject,idx,item){const m=EXMAP[subject];const row=m&&EX[m]&&EX[m][idx];return [(item&&item.e)||(row&&row[0])||'',(item&&item.k)||(row&&row[1])||'']}
+function revHtml(e,k){if(!e&&!k)return '';return '<div class="rev">'+(e?'<div><b>解析</b> '+esc(e)+'</div>':'')+(k?'<div style="margin-top:4px;color:#a5b4fc"><b style="color:#7c8cf8">概念回顾</b> '+esc(k)+'</div>':'')+'</div>'}
 /* 单词 + 艾宾浩斯 */
 const WRAW=`pursue|v.|追求，从事|She decided to pursue a career in medicine.|她决定从事医学工作。
 pursuit|n.|追求，爱好|the pursuit of dreams|追逐梦想
@@ -662,10 +673,13 @@ function renderCpp(){
   const f3=$('#cpp3f');
   if(f3){ f3.innerHTML=CPP3F.map((x,i)=>'<div class="q"><p><b>'+(i+1)+'.</b> '+esc(x.q)+'</p>'+
       '<button class="btn ghost" data-rev="'+i+'" style="padding:5px 10px;font-size:13px">看答案</button>'+
-      '<span class="sub" data-ans="'+i+'" style="display:none;margin-left:8px">'+esc(x.a)+'</span></div>').join('');
+      '<span class="sub" data-ans="'+i+'" style="display:none;margin-left:8px">'+esc(x.a)+'</span>'+
+      '<div data-revbox="'+i+'" style="display:none"></div></div>').join('');
     f3.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>{
       const a=f3.querySelector('[data-ans="'+b.dataset.rev+'"]'); if(!a) return;
       const show=a.style.display==='none'; a.style.display=show?'inline':'none'; b.textContent=show?'收起':'看答案';
+      const rb=f3.querySelector('[data-revbox="'+b.dataset.rev+'"]');
+      if(rb){ if(show&&!rb.innerHTML){ const r=(EX.cpp3f||[])[+b.dataset.rev]||[]; rb.innerHTML=revHtml(r[0],r[1]) } rb.style.display=show?'block':'none' }
     });
   }
 }
@@ -683,7 +697,7 @@ function renderReads(){
 function renderWrong(){
   const list=load('wrong',[]);
   $('#wrongTag').textContent=list.length;
-  $('#wrongList').innerHTML=list.length?list.map(w=>'<div class="q"><div class="sub">'+esc(w.subject)+' · '+w.at+'</div><p>'+esc(w.q)+'</p><div class="sub">正解：'+('ABCD'[w.a]||'')+'　'+esc(w.e||'')+'</div></div>').join(''):'<div class="sub">还没有错题。</div>';
+  $('#wrongList').innerHTML=list.length?list.map(w=>'<div class="q"><div class="sub">'+esc(w.subject)+' · '+w.at+'</div><p>'+esc(w.q)+'</p><div class="sub">正解：'+('ABCD'[w.a]||'')+'</div>'+revHtml(w.e,w.k)+'</div>').join(''):'<div class="sub">还没有错题。</div>';
   paintFlow();
 }
 let redoOn=false;
@@ -700,7 +714,7 @@ function renderRedo(){
       const pick=+btn.dataset.oi, ok=pick===w.a;
       qEl.querySelectorAll('.opt').forEach((b,j)=>{ if(j===w.a)b.classList.add('ok') });
       if(!ok) btn.classList.add('no');
-      qEl.querySelector('.fb').textContent=ok?'✅ 过关，已移出错题本':'❌ 再记：'+('ABCD'[w.a])+'　'+(w.e||'');
+      qEl.querySelector('.fb').innerHTML=ok?'✅ 过关，已移出错题本':'❌ 再记：'+('ABCD'[w.a])+revHtml(w.e,w.k);
       bump('ans'); bumpSub((w.key||'').split('|')[0]||'red',ok); if(ok){ bump('ok'); bump('redo'); save('wrong',load('wrong',[]).filter(x=>x.key!==w.key)); }
     });
   });
