@@ -117,6 +117,15 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
 .wbig{font-size:38px;font-weight:800;text-align:center;margin:14px 0 2px;word-break:break-word;letter-spacing:.5px}
 .wbig.zh{font-size:27px;line-height:1.4}
 .wdef{text-align:center;font-size:19px;color:#e6edfa;margin:2px 0 6px;font-weight:600}
+.rdhead{display:flex;flex-direction:column;gap:2px;margin-bottom:2px}
+.rdp{font-size:15.5px;line-height:1.75;margin:0 0 10px;color:#e8eefc;text-align:left}
+.rdzh{font-size:13.5px;line-height:1.6;color:#8d9bb3;margin-top:4px}
+.rdtext{padding:12px 13px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid #232c3d}
+.rdwrd{border-bottom:1px dashed #6f7cff;cursor:pointer;color:#ffd479;font-weight:600;user-select:none}
+.rdwrd.on::after{content:'（'+attr(data-zh)+'）';color:#8d9bb3;font-weight:400;font-size:.9em}
+.rdwrd.on{background:rgba(255,212,121,.12);border-radius:4px}
+.rdqitem{padding:12px 0;border-top:1px solid #1f2736}
+.rdqitem .opt{margin-bottom:6px}
 .wstage{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(111,124,255,.14);color:#aeb6ff;font-size:11px}
 .wpos{text-align:center;color:#8d99ab;font-size:13px;margin:6px 0 16px}
 .wpos .spk{font-size:12px;padding:3px 8px;margin-left:6px}
@@ -162,7 +171,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12i</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12k</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -178,6 +187,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   <details class="card" id="readBox">
     <summary>阅读练习 <span class="tag" id="readTag">0</span></summary>
     <div id="reads" style="margin-top:8px"></div>
+    <div id="rdNav" style="margin-top:10px"></div>
   </details>
   <details class="card">
     <summary>词库（没过关的都在这里） <span class="tag" id="bankTag">0</span></summary>
@@ -521,6 +531,74 @@ function dueList(){
   }
   return out;
 }
+const RD=[
+ {t:'Unit 1 · The Dragon Boat Festival',src:'新视野大学英语 1 · Unit 1',zh:'端午节',
+  p:['Dragon boat racing is held in many parts of China to celebrate the Dragon Boat Festival. It has a history of more than 2,000 years.',
+     'Teams of rowers paddle long boats to the beat of drums. The festival honors Qu Yuan, a famous poet of the Warring States period.',
+     'Today, the festival is a public holiday. Families eat zongzi, hang herbs on their doors, and watch races on local rivers.'],
+  zhp:['中国许多地方都会举办龙舟赛来庆祝端午节。这个节日已有两千多年历史。',
+       '划手们随着鼓点划动长船。这个节日是为了纪念战国时期的著名诗人屈原。',
+       '如今端午节是法定假日。家家户户吃粽子、在门上挂艾草，还会到附近的河上看比赛。'],
+  q:[{q:'Dragon boat racing is held to celebrate ____.',o:['the Spring Festival','the Dragon Boat Festival','the Mid-Autumn Festival','the Lantern Festival'],a:1,e:'第二句开头就说 "to celebrate the Dragon Boat Festival"。',
+      ox:['错：春节是农历新年，跟龙舟无关','对：第二句明确 "celebrate the Dragon Boat Festival"','错：中秋节吃月饼、赏月','错：元宵节是正月十五看花灯']},
+     {q:'How long is the history of dragon boat racing?',o:['About 200 years','More than 1,000 years','More than 2,000 years','Only 100 years'],a:2,e:'"It has a history of more than 2,000 years." 抓 more than + 数字。',
+      ox:['错：数字少了十倍','错：原文是 2,000 不是 1,000','对：原文 "more than 2,000 years"','错：与原文量级差太远']},
+     {q:'Whom does the festival honor?',o:['A famous soldier','A famous poet named Qu Yuan','A river god','A modern athlete'],a:1,e:'honor = 纪念；原文说 a famous poet of the Warring States period，指屈原。',
+      ox:['错：是诗人不是军人','对："honors Qu Yuan, a famous poet"','错：文中没有河神','错：屈原是古代人']},
+     {q:'What do families do at the festival?',o:['Eat zongzi and hang herbs','Go skiing','Plant rice fields','Sing in a choir'],a:0,e:'最后一段列举：eat zongzi, hang herbs on their doors, watch races。',
+      ox:['对："eat zongzi, hang herbs on their doors"','错：冬天项目，文中没有','错：插秧与节日习俗无关','错：文中没有唱歌']}]},
+ {t:'Unit 1 · Why She Studies Abroad',src:'新视野大学英语 1 · Unit 1',zh:'她为什么出国读书',
+  p:['At 18, Lin decided to pursue a career in medicine. She had no legacy to follow: her family had never been to college.',
+     'She applied to a university abroad and had to impress the admission office with a short essay about her childhood.',
+     'She admits the first term was hard. "I felt like a tourist in my own classroom," she says. But she made rapid progress by asking questions every day.',
+     'Now she works in a children\'s hospital. Her story shows that prosperity of the mind comes from curiosity, not from luck.'],
+  zhp:['18 岁时，林决定从事医学事业。她没有家族先例可循：家里从没人上过大学。',
+       '她申请了一所国外的大学，还要用一篇关于童年的短文打动招生办。',
+       '她承认第一学期很难。"我觉得自己像坐在自己教室里的游客，"她说。但靠着每天提问，她进步飞快。',
+       '现在她在儿童医院工作。她的故事说明：心智的富足来自好奇，而不是运气。'],
+  q:[{q:'What career did Lin decide to pursue?',o:['Law','Medicine','Teaching','Engineering'],a:1,e:'第一句 "decide to pursue a career in medicine"。',
+      ox:['错：文中没有 law','对："a career in medicine"','错：她不是当老师','错：与医学无关']},
+     {q:'What does "legacy" mean in the first paragraph?',o:['容易得到的运气','家族传下来的先例','一笔钱','一种病'],a:1,e:'legacy = 先例/传承；后一句解释说她家里从没人上过大学。',
+      ox:['错：语境与运气无关','对：后文解释"家里没人上过大学"','错：不是钱的意思（此处）','错：语境不符']},
+     {q:'How did she make rapid progress?',o:['By studying alone at night','By asking questions every day','By copying others\' answers','By reading only textbooks'],a:1,e:'"made rapid progress by asking questions every day"。',
+      ox:['错：文中没提夜里自习','对："by asking questions every day"','错：文中没有抄答案','错：只读课本不是原文说的']},
+     {q:'What is the main idea of her story?',o:['Luck is the key to success','Curiosity brings real prosperity of the mind','Abroad life is always easy','Money makes everything possible'],a:1,e:'最后一句是主旨句：prosperity of the mind comes from curiosity。',
+      ox:['错：主旨句明确否定 luck','对：主旨句 "comes from curiosity, not from luck"','错：第一学期她说很难','错：文中没有提钱']}]},
+ {t:'Unit 2 · The Castle on the Hill',src:'新视野大学英语 1 · Unit 2',zh:'山上的城堡',
+  p:['For centuries, foreign travelers reached the castle on the hill by a stone path.',
+     'The gate opened at dusk, so the official guard could see every visitor in the light of her torch.',
+     'Inside, the harbor was always busy: boats carried crops, salt and other goods to distant ports.',
+     'During the war, people fled the town. In the tower they left a single symbol: a red horse painted on the wall, to show that they would return.'],
+  zhp:['几个世纪以来，外国旅行者都沿着一条石路来到山上的城堡。',
+       '城门在黄昏时打开，这样守门的官员能借着火把的光看清每一位来客。',
+       '城堡里，港口总是很繁忙：船只把庄稼、盐和其他货物运往遥远的港口。',
+       '战争期间，人们逃离了小镇。他们在塔里留下一个唯一的标志：墙上画的一匹红马，表示他们还会回来。'],
+  q:[{q:'How did foreign travelers reach the castle?',o:['By a stone path','By boat','By a tunnel','By flying'],a:0,e:'"reached the castle on the hill by a stone path"。',
+      ox:['对："by a stone path"','错：船是在港口里','错：文中没有隧道','错：原文没有飞行']},
+     {q:'When did the gate open?',o:['At dawn','At noon','At dusk','At midnight'],a:2,e:'"The gate opened at dusk." dawn 黎明 / dusk 黄昏，别混。',
+      ox:['错：dawn 是黎明，原文是 dusk','错：文中没有中午','对："at dusk"','错：文中没写午夜']},
+     {q:'Why did the guard light a torch?',o:['To keep warm','To see every visitor','To cook food','To welcome boats'],a:1,e:'"so the official guard could see every visitor in the light of her torch"。',
+      ox:['错：取暖不是原文目的','对："could see every visitor"','错：文中没有做饭','错： welcomed boats 不是原文']},
+     {q:'What does the red horse show?',o:['That they would return','That they hated the castle','That the war was over','That they bought a horse'],a:0,e:'"to show that they would return"。',
+      ox:['对："to show that they would return"','错：文中没有表达厌恶','错：战争刚让他们逃走','错：符号不是物品']}]},
+ {t:'Unit 4 · How Scores Are Counted',src:'新视野大学英语 1 · Unit 4',zh:'分数怎么算',
+  p:['Teachers count every question as one point, so the total score is easy to calculate.',
+     'However, the final grade depends on two things: your homework and your test.',
+     'Students who miss a test may take it again, but the score is counted at a lower rate.',
+     'On Judgment Day, the school announces the results, and every student can compare his or her rank with others.'],
+  zhp:['老师把每道题算作一分，所以总分很容易计算。',
+       '不过最终成绩取决于两件事：你的作业和你的考试。',
+       '缺考的学生可以补考，但分数会打折计算。',
+       '在公布成绩那天，学校公布结果，每个学生都能和别人比对排名。'],
+  q:[{q:'How is the total score calculated?',o:['Two points per question','One point per question','Five points per page','By the number of classes'],a:1,e:'"count every question as one point"。',
+      ox:['错：原文是 1 分','对："count every question as one point"','错：与页数无关','错：与上课次数无关']},
+     {q:'The final grade mainly depends on ____.',o:['homework and the test','the weather','the teacher\'s mood','the number of books'],a:0,e:'"depends on two things: your homework and your test"。',
+      ox:['对："your homework and your test"','错：无关','错：文中没有情绪因素','错：无关']},
+     {q:'What happens to students who miss a test?',o:['They fail at once','They can take it again at a lower rate','They get full marks','They are told to leave school'],a:1,e:'"may take it again, but the score is counted at a lower rate"。',
+      ox:['错：不是直接不及格','对："take it again... at a lower rate"','错：不是满分','错：无此内容']},
+     {q:'What does "Judgment Day" refer to here?',o:['A holiday for judges','The day results are announced','The first day of school','A sports competition'],a:1,e:'后文解释 announce the results，即公布成绩的日子。',
+      ox:['错：与法官节无关','对：后文 "announces the results"','错：不是开学','错：不是比赛']}]}
+];
 let queue=[], qi=0, retryN={}, undoStack=[];
 let wmode=load('wmode','both'); if(['both','c2e','e2c'].indexOf(wmode)<0) wmode='both';
 function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,plan:wmode,stage:0,learn:x.mode==='new',passed:false})); qi=0; retryN={}; undoStack=[]; renderWord(); }
@@ -808,11 +886,64 @@ function renderMath(){
 }
 function renderWeb(){ const box=$('#webq'); box.innerHTML=WEBQ.map((x,i)=>quizCard(x,i,'网页',x.o)).join(''); bindQuiz(box,WEBQ,'网页'); $('#webTag').textContent=WEBQ.length+' 题'; }
 function renderMar(){ const box=$('#marq'); box.innerHTML=MARQ.map((x,i)=>quizCard(x,i,'马原',x.o)).join(''); bindQuiz(box,MARQ,'马原'); $('#marTag').textContent=MARQ.length+' 题'; }
+let rdI=0, rdLevel='zh';
 function renderReads(){
-  if($('#reads').dataset.done) return; $('#reads').dataset.done='1';
-  $('#reads').innerHTML='<div class="q"><b>Unit 1 · Dragon Boat Festival</b><p class="sub" style="margin:6px 0">Dragon boat racing is held in many parts of China to celebrate the Dragon Boat Festival. It has a history of more than 2,000 years. Teams of rowers paddle long boats to the beat of drums. The festival honors Qu Yuan, a famous poet of the Warring States period.</p><div class="fb">自测：用中文说出「这项比赛纪念谁、为什么」→ 纪念诗人屈原，赛龙舟是端午节的传统庆祝方式。</div></div>';
-  $('#readTag').textContent='1';
-  const sm=document.querySelector('#readBox summary'); if(sm) sm.innerHTML='阅读练习 · Unit 1 有 1 篇 <span class="tag" id="readTag">1</span>';
+  const box=$('#reads'); if(!box) return;
+  const d=RD[rdI]||RD[0];
+  const lvBtns=['en','hint','zh','all'].map(k=>'<button class="wchip '+(rdLevel===k?'on':'')+'" data-rdlv="'+k+'">'+({en:'只看英文',hint:'可点生词',zh:'显示中文',all:'中英对照'})[k]+'</button>').join('');
+  const paras=d.p.map((t,i)=>{
+    let body;
+    if(rdLevel==='en') body=esc(t);
+    else if(rdLevel==='hint') body=wordHints(t);
+    else if(rdLevel==='zh') body=esc(t);
+    else body=esc(t)+'<div class="rdzh">'+esc(d.zhp[i])+'</div>';
+    return '<p class="rdp">'+body+'</p>';
+  }).join('');
+  box.innerHTML='<div class="rdhead"><b>'+esc(d.t)+'</b><span class="sub">'+esc(d.src)+' · '+esc(d.zh)+'</span></div>'+
+    '<div class="wchips" style="margin:6px 0 10px">'+lvBtns+'</div>'+
+    '<div class="rdtext">'+paras+'</div>'+
+    (rdLevel==='zh'?'<div class="sub" style="margin:4px 0 10px">👆 点这里切「只看英文」自己先读一遍；读不懂再点「可点生词」查词</div>':'')+
+    '<div class="rdq"><div class="wlabel">读完做 '+d.q.length+' 道题（按文章内容判断）</div>'+
+    d.q.map((x,qi)=>'<div class="q rdqitem" data-rdq="'+qi+'"><p><b>'+(qi+1)+'.</b> '+esc(x.q)+'</p>'+
+      '<div>'+x.o.map((o,k)=>'<button class="opt" data-oi="'+k+'">'+esc(o)+'</button>').join('')+'</div>'+
+      '<div class="fb"></div><div class="revbox"></div></div>').join('')+'</div>';
+  box.querySelectorAll('[data-rdlv]').forEach(b=>b.onclick=e=>{ e.preventDefault(); rdLevel=b.dataset.rdlv; renderReads(); });
+  box.querySelectorAll('.rdwrd').forEach(w=>w.onclick=e=>{ e.preventDefault(); e.stopPropagation(); w.classList.toggle('on'); });
+  box.querySelectorAll('.rdqitem').forEach(item=>{
+    const qi=+item.dataset.rdq, x=d.q[qi];
+    item.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+      if(item.dataset.done) return; item.dataset.done='1';
+      const pick=+b.dataset.oi, ok=pick===x.a;
+      item.querySelectorAll('.opt').forEach((o,k)=>{ if(k===x.a) o.classList.add('ok'); else if(k===pick&&!ok) o.classList.add('no'); });
+      item.querySelector('.fb').innerHTML=ok?'<span style="color:#7ee6b0">✅ 答对</span>':'<span style="color:#ff9aa2">❌ 正确答案：'+esc(x.o[x.a])+'</span>';
+      item.querySelector('.revbox').innerHTML='<div class="fb"><button class="spk" data-rdrev="1">看解析</button><div class="rev" style="display:none"></div></div>';
+      const rv=item.querySelector('.rev');
+      rv.innerHTML='<div class="k">定位：'+esc(x.e)+'</div>'+x.ox.map((o,k)=>'<div class="ox '+(k===x.a?'ok':'no')+'"><b>'+'ABCD'[k]+')</b> '+esc(x.o[k])+'<div class="rn">'+esc(o)+'</div></div>').join('');
+      const bb=item.querySelector('[data-rdrev]');
+      bb.onclick=()=>{ const show=rv.style.display==='none'; rv.style.display=show?'block':'none'; bb.textContent=show?'收起解析':'看解析'; };
+      if(!ok) bb.click();
+      const wrap=item.closest('.card'); const done=box.querySelectorAll('.rdqitem[data-done]').length;
+      const tag=$('#readTag'); if(tag) tag.textContent='Unit '+(d.t.match(/Unit (\d+)/)||[,'1'])[1]+' · '+done+'/'+d.q.length;
+      if(done===d.q.length) bump('read');
+    });
+  });
+  const tag=$('#readTag'); if(tag) tag.textContent='Unit '+(d.t.match(/Unit (\d+)/)||[,'1'])[1]+' · '+d.q.length+' 题';
+  const sm=document.querySelector('#readBox summary');
+  if(sm) sm.innerHTML='阅读练习（'+d.t.replace(/^Unit (\d+) · /,'Unit $1 · ')+'） <span class="tag" id="readTag">'+(d.q.length)+' 题</span>';
+  const nav=document.querySelector('#rdNav');
+  if(nav) nav.innerHTML='<div class="row" style="gap:8px"><button class="btn ghost" id="rdPrev">← 上一篇</button><button class="btn ghost" id="rdNext">下一篇 →</button><span class="sub" style="align-self:center">'+(rdI+1)+' / '+RD.length+'</span></div>';
+  const pv=document.querySelector('#rdPrev'), nx=document.querySelector('#rdNext');
+  if(pv) pv.onclick=()=>{ rdI=(rdI-1+RD.length)%RD.length; renderReads(); };
+  if(nx) nx.onclick=()=>{ rdI=(rdI+1)%RD.length; renderReads(); };
+}
+const STOPW=' a an the of to in on at by for and or is are was were be been it its this that these those he she they we you i her his their our my with from as not no but so if then than there here what which who whom when where why how all any each more most such also very just can could may might must will would should do does did done have has had into about over under after before during out up down off again only own same too s t t'.split(' ');
+function wordHints(t){
+  return esc(t).replace(/([A-Za-z][A-Za-z'\-]+)/g,(m)=>{
+    if(STOPW.indexOf(m.toLowerCase())>=0 || m.length<4) return m;
+    const hit=WORDS.find(w=>w[0].toLowerCase()===m.toLowerCase()||w[0].toLowerCase()===m.toLowerCase().replace(/s$/,''));
+    if(!hit) return m;
+    return '<b class="rdwrd" data-zh="'+esc(hit[2])+'">'+m+'</b>';
+  });
 }
 function renderWrong(){
   const list=load('wrong',[]);
