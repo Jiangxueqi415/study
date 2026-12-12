@@ -102,6 +102,39 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 .tag.pulse{animation:glow 2s ease-in-out infinite}
+
+/* ===== 单词模块 v2 ===== */
+.whead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:0 0 12px}
+.whead>div:first-child{min-width:0;flex:1}
+.whead h1{font-size:20px;margin:0}
+.whead .tag{flex:0 0 auto;white-space:nowrap}
+.wcard{background:linear-gradient(180deg,#171e2c,#131824);border:1px solid #242c3b;border-radius:20px;padding:18px 16px;margin-bottom:10px;min-height:230px}
+.wrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.wchips{display:flex;gap:6px}
+.wchip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid #2b3344;background:transparent;color:#93a1b8;cursor:pointer}
+.wchip.on{background:rgba(111,124,255,.16);border-color:#6f7cff;color:#c9cfff}
+.wlabel{font-size:12px;color:#7d8899;letter-spacing:.4px}
+.wbig{font-size:38px;font-weight:800;text-align:center;margin:14px 0 2px;word-break:break-word;letter-spacing:.5px}
+.wbig.zh{font-size:27px;line-height:1.4}
+.wpos{text-align:center;color:#8d99ab;font-size:13px;margin:6px 0 16px}
+.wpos .spk{font-size:12px;padding:3px 8px;margin-left:6px}
+.wopt{display:block;width:100%;text-align:left;padding:14px 16px;margin:9px 0;border-radius:14px;border:1px solid #2a3346;background:#161c28;color:#e8eefb;font-size:15px;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s}
+.wopt:hover{border-color:#3d4763;background:#1b2231}
+.wopt.ok{border-color:#37d67a;background:#11291f;color:#b9ffda}
+.wopt.no{border-color:#8a4242;background:#2a1717;color:#ffc9c9}
+.winp{width:100%;box-sizing:border-box;padding:15px 14px;font-size:22px;letter-spacing:1.5px;text-align:center;border-radius:14px;border:1px solid #2a3346;background:#0f1420;color:#fff;margin-top:4px}
+.winp.ok{border-color:#37d67a}.winp.no{border-color:#8a4242}
+.wfb{margin-top:14px;padding:12px 14px;border-radius:14px;background:#141a26;border-left:3px solid #2b3344}
+.wfb.ok{border-left-color:#37d67a}.wfb.no{border-left-color:#ff7b7b}
+.wfb .k{font-size:14px}.wfb .ex{font-size:12.5px;color:#93a1b8;margin-top:5px;line-height:1.5}
+.wctrl{display:flex;gap:8px;margin:0 0 14px}
+.wctrl .btn{flex:1}
+.wdone{text-align:center;padding:26px 6px}
+.wdone .wt{font-size:18px;font-weight:700;margin-top:8px}
+details.card summary{cursor:pointer;font-weight:600;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::before{content:'▸';display:inline-block;margin-right:6px;color:#6f7cff;transition:transform .15s}
+details.card[open] summary::before{transform:rotate(90deg)}
 </style>
 </head>
 <body>
@@ -127,22 +160,27 @@ main section:not(.on) .card,main section:not(.on) .step{animation:none!important
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12d</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-12e</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
 </section>
 
 <section id="t-eng">
-  <h1>英语 · 单词（每天 30 个）</h1>
-  <div class="sub" id="engStat">今日：0 个</div>
-  <div class="card">
-    <h3>新词 + 艾宾浩斯回访 <span class="tag" id="dueTag">0</span></h3>
-    <div id="wordCard"></div>
-    <div class="row" id="wordBtns" style="margin-top:12px;justify-content:center"></div>
+  <div class="whead">
+    <div><h1 style="margin:0">英语 · 每天 30 个</h1><div class="sub" id="engStat">今日：0 个</div></div>
+    <div class="tag" id="dueTag">0 待做</div>
   </div>
-  <div class="card"><h3>阅读练习 <span class="tag" id="readTag">0</span></h3><div id="reads"></div></div>
-  <div class="card"><h3>词库 <span class="tag" id="bankTag">0</span></h3><div class="sub" style="margin-bottom:8px">没过关的都在这里：点词看释义，可一键加进今日队列</div><div id="bank"></div></div>
+  <div class="wcard" id="wordCard"></div>
+  <div class="wctrl" id="wordBtns"></div>
+  <details class="card" open>
+    <summary>阅读练习 <span class="tag" id="readTag">0</span></summary>
+    <div id="reads" style="margin-top:8px"></div>
+  </details>
+  <details class="card">
+    <summary>词库（没过关的都在这里） <span class="tag" id="bankTag">0</span></summary>
+    <div id="bank" style="margin-top:8px"></div>
+  </details>
   <div class="row" style="justify-content:flex-end"><button class="btn ghost nextSub">下一科 →</button></div>
 </section>
 
@@ -481,87 +519,91 @@ function dueList(){
   }
   return out;
 }
-let queue=[], qi=0, curPhase='card', marked=false, retryN={};
-function startWords(){ queue=dueList().slice(0,30); qi=0; curPhase='card'; marked=false; retryN={}; renderWord(); }
-// 没记住的词：塞回队尾，本轮最多再问 3 次；仍没记住就等明天（间隔复习会再来）
-function requeue(i){
+let queue=[], qi=0, retryN={};
+let wmode=load('wmode','mix'); if(['mix','c2e','e2c'].indexOf(wmode)<0) wmode='mix';
+function wType(){ return wmode==='mix' ? (Math.random()<0.5?'c2e':'e2c') : wmode }
+function startWords(){ queue=dueList().slice(0,30).map(x=>({i:x.i,t:wType()})); qi=0; retryN={}; renderWord(); }
+function requeue(i,t){
   const n=retryN[i]||0;
   if(n>=3){ toast('这个词已经问过 3 次，明天还会再来'); return; }
-  retryN[i]=n+1;
-  queue.push({i:i,mode:'retry'});
-  toast('记一下，'+(3-n)+' 次之内它还会再出现');
+  retryN[i]=n+1; queue.push({i:i,t:t}); toast('记一下，本轮它还会再出现（还剩 '+(3-n)+' 次）');
 }
+function wOpts(i){
+  const pos=WORDS[i][1];
+  let pool=WORDS.map((x,k)=>k).filter(k=>k!==i&&WORDS[k][1]===pos);
+  if(pool.length<3) pool=WORDS.map((x,k)=>k).filter(k=>k!==i);
+  return shuffle(pool).slice(0,3);
+}
+function wChip(k,label){ return '<button class="wchip '+(wmode===k?'on':'')+'" data-wm="'+k+'">'+label+'</button>' }
 function renderWord(){
-  const box=$('#wordCard'), btns=$('#wordBtns');
-  $('#dueTag').textContent=Math.max(0,queue.length-qi)+' 待学'+(Object.keys(retryN).length?' · 复现中 '+Object.keys(retryN).length:'');
-  if(qi>=queue.length){
-    box.innerHTML='<div style="padding:16px 0;text-align:center"><div style="font-size:34px">🎉</div><div style="margin-top:6px">今天的词全部过关</div><div class="sub" style="margin-top:4px">明天回访：间隔 1→2→4→7→15 天</div></div>';
-    btns.innerHTML='<button class="btn" id="againBtn">再刷一轮</button>';
-    const a=$('#againBtn'); if(a) a.onclick=startWords;
+  const box=$('#wordCard'), ctl=$('#wordBtns');
+  const total=queue.length;
+  $('#dueTag').textContent=Math.max(0,total-qi)+' 待做';
+  if(qi>=total){
+    box.innerHTML='<div class="wdone"><div style="font-size:40px">🎉</div><div class="wt">今天的单词过关了</div>'+
+      '<div class="sub" style="margin-top:6px">明天按 1→2→4→7→15 天回访</div></div>';
+    ctl.innerHTML='<button class="btn" data-act="again">再刷一轮</button>';
+    ctl.querySelector('[data-act="again"]').onclick=startWords;
     paintFlow(); return;
   }
-  const it=queue[qi], w=WORDS[it.i], st=wstate()[it.i];
-  if(curPhase==='card'){
-    box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
-      '<div style="margin-top:8px"><button class="spk" id="spkBtn">🔊 读一下</button></div>'+
-      '<div class="ex">'+esc(w[3])+'</div>'+
-      '<div class="zh" id="zhBox">'+(st?'· 学过 '+(st.box||0)+' 次 ·':'')+'</div></div>'+
-      '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="showZh">看中文 →</button></div>';
-    $('#spkBtn').onclick=()=>speak(w[0]);
-    $('#showZh').onclick=()=>{ curPhase='reveal'; renderWord(); };
-    btns.innerHTML='';
-  } else if(curPhase==='reveal'){
-    box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
-      '<div class="zh">'+esc(w[2])+'</div>'+
-      '<div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
-      '<div class="sub" style="text-align:center;margin-top:8px">认识 → 进拼写关；不认识 → 稍后再来一遍（同一轮最多 3 次）</div>';
-    btns.innerHTML='<button class="btn" id="knowBtn">认识了 ✓</button><button class="btn ghost" id="noBtn">还不认识 ✗</button>';
-    $('#knowBtn').onclick=()=>{ curPhase='spell'; renderWord(); };
-    $('#noBtn').onclick=()=>{ markWord(it.i,false); requeue(it.i); curPhase='answer'; renderWord(); };
-  } else if(curPhase==='spell'){
-    const hint=w[0][0]+'_'.repeat(Math.max(0,w[0].length-1));
-    box.innerHTML='<div class="sub" style="text-align:center">看中文，拼出英文（首字母已给）</div>'+
-      '<div style="font-size:22px;font-weight:700;margin:8px 0;text-align:center">'+esc(w[2])+'</div>'+
-      '<div class="sub" style="letter-spacing:3px;text-align:center">'+esc(hint)+'</div>'+
-      '<input id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1px solid #2a3550;background:#0f131b;color:#fff;font-size:20px;text-align:center;letter-spacing:1px">'+
-      '<div class="fb" id="spellFb" style="text-align:center;margin-top:8px"></div>'+
-      '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="chkBtn">检查</button></div>';
-    const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
-    const next=()=>{ qi++; curPhase='card'; marked=false; renderWord(); };
-    const check=()=>{
-      const v=(inp.value||'').trim().toLowerCase().replace(/\s+/g,' ');
-      if(!v) return;
-      const ok=v===w[0].toLowerCase();
-      if(ok){ inp.style.borderColor='#37d67a'; $('#spellFb').innerHTML='<span style="color:#37d67a">✅ 拼对了，记得牢</span>'; markWord(it.i,true); }
-      else { inp.style.borderColor='#ff7b7b'; $('#spellFb').innerHTML='<span style="color:#ff9b9b">❌ 正确拼写 '+esc(w[0])+'</span>　<span class="sub">'+esc(w[2])+'</span>'; markWord(it.i,false); requeue(it.i); }
-      btns.innerHTML='<button class="btn" id="nxtBtn">'+(ok?'下一个 →':'记住，下一个 →')+'</button>';
-      $('#nxtBtn').onclick=next;
-    };
-    $('#chkBtn').onclick=check;
-    inp.onkeydown=e=>{ if(e.key==='Enter'){ const nb=btns.querySelector('#nxtBtn'); if(nb) nb.click(); else check(); } };
-  } else if(curPhase==='answer'){
-    box.innerHTML='<div class="wordcard"><div class="w">'+esc(w[0])+'</div><div class="pos">'+esc(w[1])+'</div>'+
-      '<div class="zh">'+esc(w[2])+'</div><div class="ex">'+esc(w[3])+'</div><div class="exzh">'+esc(w[4])+'</div></div>'+
-      '<div class="sub" style="text-align:center;margin-top:8px">记一下，稍后还会再问它（本轮还剩 '+(3-(retryN[it.i]||0))+' 次）</div>';
-    btns.innerHTML='<button class="btn" id="nxtBtn">下一个 →</button>';
-    $('#nxtBtn').onclick=()=>{ qi++; curPhase='card'; marked=false; renderWord(); };
-  } else {
-    const others=shuffle(WORDS.map((x,i)=>i).filter(i=>i!==it.i)).slice(0,3);
-    const opts=shuffle([it.i].concat(others));
-    box.innerHTML='<div class="sub">再确认一次：选它的中文意思</div><div style="font-size:26px;font-weight:700;margin:6px 0">'+esc(w[0])+'</div>'+
-      '<div class="opts">'+opts.map(i=>'<button class="opt" data-pick="'+i+'">'+esc(WORDS[i][2])+'</button>').join('')+'</div><div class="fb" id="wfb"></div>';
+  const it=queue[qi], w=WORDS[it.i];
+  box.dataset.done='';
+  const head='<div class="wrow"><div class="wchips">'+wChip('mix','混合')+wChip('c2e','英 → 中')+wChip('e2c','中 → 英')+'</div>'+
+    '<div class="wlabel">第 '+(qi+1)+' / '+total+' 个</div></div>';
+  box._check=null;
+  if(it.t==='c2e'){
+    const opts=shuffle([it.i].concat(wOpts(it.i)));
+    box.innerHTML=head+'<div class="wlabel">它是什么意思？</div>'+
+      '<div class="wbig">'+esc(w[0])+'</div>'+
+      '<div class="wpos">'+esc(w[1])+'<button class="spk" id="spkBtn">🔊</button></div>'+
+      '<div id="wopts">'+opts.map(k=>'<button class="wopt" data-pick="'+k+'">'+esc(WORDS[k][2])+'</button>').join('')+'</div>'+
+      '<div id="wfb"></div>';
+    const sp=$('#spkBtn'); if(sp) sp.onclick=()=>speak(w[0]);
     box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
       if(box.dataset.done) return; box.dataset.done='1';
-      const ok=+b.dataset.pick===it.i;
-      b.classList.add(ok?'ok':'no');
-      if(!ok) box.querySelectorAll('[data-pick]')[opts.indexOf(it.i)].classList.add('ok');
-      $('#wfb').textContent=ok?'✅ 这次记住了　'+w[3]+'　'+w[4]:'❌ 正确：'+w[2]+'　例句：'+w[3];
-      if(ok && !marked) markWord(it.i,true);
-      btns.innerHTML='<button class="btn" id="nxtBtn">下一个 →</button>';
-      $('#nxtBtn').onclick=()=>{ qi++; curPhase='card'; box.dataset.done=''; marked=false; renderWord(); };
+      const pick=+b.dataset.pick, ok=pick===it.i;
+      box.querySelectorAll('[data-pick]').forEach(x=>{
+        const k=+x.dataset.pick;
+        if(k===it.i) x.classList.add('ok');
+        else if(k===pick && !ok) x.classList.add('no');
+      });
+      if(ok) markWord(it.i,true); else { markWord(it.i,false); requeue(it.i,it.t); }
+      $('#wfb').innerHTML='<div class="wfb '+(ok?'ok':'no')+'"><div class="k">'+(ok?'✅ 答对':'❌ 正确意思：<b>'+esc(w[2])+'</b>')+'</div>'+
+        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+      ctl.innerHTML='<button class="btn" data-act="next">'+(ok?'下一个 →':'记住了，下一个 →')+'</button>';
+      ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
     });
-    btns.innerHTML='';
+    ctl.innerHTML='<button class="btn ghost" data-act="skip">跳过</button>';
+  } else {
+    const hint=w[0][0]+'_'.repeat(Math.max(1,w[0].length-1));
+    box.innerHTML=head+'<div class="wlabel">拼出它的英文（首字母已给）</div>'+
+      '<div class="wbig zh">'+esc(w[2])+'</div>'+
+      '<div class="wpos">'+esc(w[1])+'　'+esc(w[4])+'</div>'+
+      '<input class="winp" id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="'+esc(hint)+'">'+
+      '<div id="wfb"></div>';
+    const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
+    const check=()=>{
+      if(box.dataset.done) return;
+      const v=(inp.value||'').trim().toLowerCase(); if(!v) return;
+      box.dataset.done='1';
+      const ok=v===w[0].toLowerCase();
+      inp.classList.add(ok?'ok':'no');
+      if(ok) markWord(it.i,true); else { markWord(it.i,false); requeue(it.i,it.t); }
+      $('#wfb').innerHTML='<div class="wfb '+(ok?'ok':'no')+'"><div class="k">'+(ok?'✅ 拼对了':'❌ 正确拼写：<b>'+esc(w[0])+'</b>')+'</div>'+
+        '<div class="ex">'+esc(w[3])+'</div><div class="ex">'+esc(w[4])+'</div></div>';
+      ctl.innerHTML='<button class="btn" data-act="next">'+(ok?'下一个 →':'记住了，下一个 →')+'</button>';
+      ctl.querySelector('[data-act="next"]').onclick=()=>{ qi++; renderWord(); };
+    };
+    box._check=check;
+    inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); if(box.dataset.done){ qi++; renderWord(); } else check(); } };
+    ctl.innerHTML='<button class="btn" data-act="check">检查</button><button class="btn ghost" data-act="skip">跳过</button>';
   }
+  box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{ wmode=b.dataset.wm; save('wmode',wmode); if(wmode!=='mix'&&qi<queue.length) queue[qi].t=wmode; renderWord(); });
+  ctl.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+    const a=b.dataset.act;
+    if(a==='next'||a==='skip'){ qi++; renderWord(); }
+    else if(a==='check'&&box._check){ box._check(); }
+  });
 }
 function markWord(i,ok){
   const st=wstate(), s=st[i]||{box:0,seen:0};
@@ -739,7 +781,7 @@ const ORDER=['cpp','eng','math','web','mar'];
 function flowState(){
   const s=stat(), list=load('wrong',[]);
   const steps=[
-    {k:'words',t:'背 30 个单词',m:'看中文 → 打勾 → 拼写关；错的词按 1/2/4/7/15 天回访（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
+    {k:'words',t:'背 30 个单词',m:'英→中 / 中→英 交替出题；答错的词本轮塞回队尾，过关数只认真答对的（'+s.words+'/30）',done:s.words>=30,go:()=>{goTab('eng');startWords();}},
     {k:'quiz',t:'做题 10 道',m:'C++ / 高数 / 网页 / 马原 任选，错题自动收录（'+(s.ans||0)+'/10）',done:s.ans>=10,go:()=>goTab(ORDER[(s.ans||0)%ORDER.length])},
     {k:'redo',t:'错题重做',m:list.length?list.length+' 道待重做，答对移出':'错题本空的，可直接过',done:(s.redo>0),skip:list.length===0,go:()=>{goTab('wrong');redoOn=true;renderRedo();}},
     {k:'rev',t:'复盘 1 分钟',m:'口述今天错的 2 个点，定明天先做哪科',done:s.rev>0,go:()=>{bump('rev');toast('复盘完成，今天收工 ✅')}}
