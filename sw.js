@@ -1,4 +1,4 @@
-const CACHE = 'study-v28';
+﻿const CACHE = 'study-v29';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -13,8 +13,8 @@ self.addEventListener('activate', e => {
   );
 });
 
-// 页面/HTML：网络优先（一打开就是最新版），断网才用缓存
-// 其他静态资源：缓存优先
+// 椤甸潰/HTML锛氱綉缁滀紭鍏堬紙涓€鎵撳紑灏辨槸鏈€鏂扮増锛夛紝鏂綉鎵嶇敤缂撳瓨
+// 鍏朵粬闈欐€佽祫婧愶細缂撳瓨浼樺厛
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -41,3 +41,4 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('./index.html')))
   );
 });
+
