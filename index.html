@@ -186,7 +186,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-14a</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-18b</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -195,7 +195,11 @@ details.card[open] summary::before{transform:rotate(90deg)}
 <section id="t-eng">
   <div class="whead">
     <div><h1 style="margin:0">英语 · 每天 30 个</h1><div class="sub" id="engStat">今日：0 个</div></div>
-    <div class="tag" id="dueTag">0 待做</div>
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+      <div class="tag" id="dueTag">0 待做</div>
+      <button class="btn ghost" id="wToday" style="padding:6px 10px;font-size:12px;display:none">回到今天</button>
+      <button class="btn ghost" id="wNext" style="padding:6px 10px;font-size:12px">下一天 →</button>
+    </div>
   </div>
   <div class="wcard" id="wordCard"></div>
   <div class="wctrl" id="wordBtns"></div>
@@ -297,19 +301,38 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._id);t._id=setTimeout(()=>t.classList.remove('on'),1500)}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const stat=()=>load('stat_'+dk(),{ans:0,ok:0,words:0,redo:0,rev:0});
-const bump=(k,n=1)=>{const s=stat();s[k]=(s[k]||0)+n;save('stat_'+dk(),s);paintFlow()};
+const bump=(k,n=1)=>{const s=stat();s[k]=(s[k]||0)+n;save('stat_'+dk(),s);recToday();paintFlow();renderStats()};
 
 /* ========== 历史 / 统计 / 备份 ========== */
 const hist=()=>load('hist',{});
+function syncHist(){
+  const h=hist(); let ch=false;
+  Object.keys(h).forEach(k=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(k)){ delete h[k]; ch=true; } });
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(k && k.indexOf('st_stat_')===0){
+      const d=k.slice(8); let s={}; try{ s=JSON.parse(localStorage.getItem(k)||'{}') }catch(e){ continue; }
+      const w=s.words||0, q=s.ans||0, c=s.ok||0;
+      const row=h[d]||{w:0,q:0,c:0,p:0};
+      if((row.w||0)<w){ row.w=w; ch=true; }
+      if((row.q||0)<q){ row.q=q; ch=true; }
+      if((row.c||0)<c){ row.c=c; ch=true; }
+      if(!row.p && (q>=10||w>=10)){ row.p=Math.max(row.p||0, Math.min(100, (w>=10?50:0)+(q>=10?50:0))); ch=true; }
+      if(!h[d]){ h[d]=row; ch=true; }
+    }
+  }
+  if(ch) save('hist',h);
+}
 function recToday(){
+  syncHist();
   const s=stat(), h=hist(), d=dk();
   const row=h[d]||{w:0,q:0,c:0,p:0};
-  row.w=s.words||0; row.q=s.ans||0; row.c=s.ok||0;
-  const f=flowState(); row.p=Math.round(f.steps.filter(x=>x.done&&!x.skip).length/(f.todo.length||1)*100);
+  row.w=Math.max(row.w||0,s.words||0); row.q=Math.max(row.q||0,s.ans||0); row.c=Math.max(row.c||0,s.ok||0);
+  const f=flowState(); row.p=Math.max(row.p||0, Math.round(f.steps.filter(x=>x.done&&!x.skip).length/(f.todo.length||1)*100));
   h[d]=row; save('hist',h); return row;
 }
 const subStat=()=>load('subStat',{});
-function bumpSub(sub,ok){ const a=subStat(); a[sub]=a[sub]||{q:0,c:0}; a[sub].q++; if(ok)a[sub].c++; save('subStat',a); const m=load('subday_'+dk(),{}); m[sub]=(m[sub]||0)+1; save('subday_'+dk(),m); }
+function bumpSub(sub,ok){ const a=subStat(); a[sub]=a[sub]||{q:0,c:0}; a[sub].q++; if(ok)a[sub].c++; save('subStat',a); const m=load('subday_'+dk(),{}); m[sub]=(m[sub]||0)+1; save('subday_'+dk(),m); recToday(); renderStats(); }
 const SUBNAME={cpp:'C++',math:'高数',web:'网页',mar:'马原',eng:'英语'};
 function renderStats(){
   const row=recToday(), h=hist();
@@ -324,6 +347,7 @@ function renderStats(){
     break;
   }
   $('#streakTag').textContent=streak+' 天';
+  const totalDays=Object.keys(h).filter(d=>{const r=h[d];return r&&((r.p||0)>=50||(r.q||0)>=10||(r.w||0)>=10)}).length;
   const max=Math.max(20,...days.map(d=>(h[d]||{}).p||0));
   const bars=days.map(d=>{
     const p=(h[d]||{}).p||0, on=d===cur;
@@ -336,7 +360,7 @@ function renderStats(){
     const ac=Math.round(v.c/v.q*100);
     return '<div class="kv"><span>'+SUBNAME[k]+'</span><span>'+v.q+' 题 · 正确率 <b style="color:'+(ac>=70?'#37d67a':'#ff9b9b')+'">'+ac+'%</b></span></div>';
   }).join('');
-  $('#stats').innerHTML='<div style="display:flex;gap:5px;align-items:flex-end;margin:4px 0 8px">'+bars+'</div>'+
+  $('#stats').innerHTML='<div class="sub" style="margin:2px 0 6px">累计打卡 <b style="color:#a5b4fc">'+totalDays+'</b> 天 · 连续 <b style="color:#a5b4fc">'+streak+'</b> 天</div><div style="display:flex;gap:5px;align-items:flex-end;margin:4px 0 8px">'+bars+'</div>'+
     '<div class="sub" style="margin-bottom:8px">今天完成度 '+row.p+'%　做题 '+(row.q||0)+' 道（对 '+(row.c||0)+'）　过关单词 '+(row.w||0)+'</div>'+rows;
 }
 function doExport(){
@@ -551,8 +575,10 @@ attraction|n.|吸引力，景点|a tourist attraction|旅游景点`;
 const WORDS = WRAW.trim().split(String.fromCharCode(10)).filter(Boolean).map(l => l.split('|'));
 const EBB=[0,1,2,4,7,15];
 const wstate=()=>load('words',{});
+let wdate=load('wdate',dk());
+function wdayDate(){ return new Date(wdate+'T00:00:00'); }
 function dueList(){
-  const st=wstate(), out=[], t=today();
+  const st=wstate(), out=[], t=wdayDate();
   for(let i=0;i<WORDS.length;i++){
     const s=st[i];
     if(!s){ out.push({i,mode:'new'}); continue; }
@@ -561,6 +587,14 @@ function dueList(){
     if(Math.round((t-last)/864e5)>=gap) out.push({i,mode:'review'});
   }
   return out;
+}
+function buildBatch(n){
+  const num=(typeof n==='number'&&n>0)?n:30, all=dueList();
+  const rev=all.filter(x=>x.mode==='review'), nw=all.filter(x=>x.mode==='new');
+  let pick=rev.slice(0,10).concat(nw.slice(0,Math.max(0,num-Math.min(rev.length,10))));
+  if(pick.length<num){ const used=new Set(pick.map(x=>x.i)); pick=pick.concat(rev.filter(x=>!used.has(x.i)).slice(0,num-pick.length)); }
+  if(pick.length<num){ const used=new Set(pick.map(x=>x.i)); pick=pick.concat(nw.filter(x=>!used.has(x.i)).slice(0,num-pick.length)); }
+  return pick.slice(0,num);
 }
 const RD=[
  {t:'Unit 1 · The Dragon Boat Festival',src:'新视野大学英语 1 · Unit 1',zh:'端午节',
@@ -632,7 +666,26 @@ const RD=[
 ];
 let queue=[], qi=0, retryN={}, undoStack=[];
 let wmode=load('wmode','both'); if(['both','c2e','e2c'].indexOf(wmode)<0) wmode='both';
-function startWords(n){ queue=dueList().slice(0,(n||30)).map(x=>({i:x.i,plan:wmode,stage:0,learn:x.mode==='new',passed:false})); qi=0; retryN={}; undoStack=[]; renderWord(); }
+function startWords(n){
+  const num=(typeof n==='number'&&n>0)?n:30;
+  queue=buildBatch(num).map(x=>({i:x.i,plan:wmode,stage:0,learn:x.mode==='new',passed:false}));
+  qi=0; retryN={}; undoStack=[]; renderWord();
+}
+function paintWDate(){
+  const el=$('#wToday'); if(el) el.style.display=(wdate!==dk())?'inline-block':'none';
+}
+function syncWDate(auto){
+  const d=dk();
+  if(d>wdate){ wdate=d; save('wdate',wdate); startWords(); renderEngStat(); paintFlow(); if(auto) toast('新的一天，单词表已更新'); return true; }
+  return false;
+}
+function wNextDay(){
+  const d=new Date(wdate+'T00:00:00'); d.setDate(d.getDate()+1);
+  wdate=dk(d); save('wdate',wdate);
+  startWords(); paintFlow();
+  toast('已切到 '+wdate.slice(5)+' 的词表');
+}
+function wBackToday(){ wdate=dk(); save('wdate',wdate); startWords(); paintFlow(); toast('已回到今天'); }
 function curType(it){ return it.plan==='both' ? (it.stage?'e2c':'c2e') : it.plan }
 function snap(){ return {w:localStorage.getItem('st_words'),q:JSON.stringify(queue),qi:qi,r:JSON.stringify(retryN)} }
 function pushUndo(){ undoStack.push(snap()); if(undoStack.length>60) undoStack.shift(); }
@@ -662,14 +715,14 @@ function bindUndo(ctl){ const u=ctl.querySelector('[data-act="undo"]'); if(u) u.
 function renderWord(){
   const box=$('#wordCard'), ctl=$('#wordBtns');
   const total=queue.length;
-  $('#dueTag').textContent=Math.max(0,total-qi)+' 待做';
+  $('#dueTag').textContent=wdate.slice(5)+' · '+Math.max(0,total-qi)+' 待做'; paintWDate();
   if(qi>=total){
     box.innerHTML='<div class="wrow"><div class="wchips">'+wChip('both','两关都考')+wChip('c2e','只考选义')+wChip('e2c','只考拼写')+'</div></div>'+
       '<div class="wdone"><div style="font-size:40px">🎉</div><div class="wt">今天的单词过关了</div>'+
       '<div class="sub" style="margin-top:6px">明天按 1→2→4→7→15 天回访</div></div>';
     box.querySelectorAll('[data-wm]').forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); wmode=b.dataset.wm; save('wmode',wmode); renderWord(); });
     ctl.innerHTML='<button class="btn" data-act="again">再刷一轮</button>'+undoBtnHTML();
-    ctl.querySelector('[data-act="again"]').onclick=startWords; bindUndo(ctl);
+    ctl.querySelector('[data-act="again"]').onclick=()=>startWords(); bindUndo(ctl);
     paintFlow(); return;
   }
   const it=queue[qi], w=WORDS[it.i], t=curType(it);
@@ -780,7 +833,7 @@ function renderWord(){
 }
 function markWord(i,ok){
   const st=wstate(), s=st[i]||{box:0,seen:0};
-  s.box=ok?Math.min(5,(s.box||0)+1):0; s.last=dk(); s.seen=(s.seen||0)+1;
+  s.box=ok?Math.min(5,(s.box||0)+1):0; s.last=wdate; s.seen=(s.seen||0)+1;
   st[i]=s; save('words',st);
   if(ok) bump('words');           // 只有过关才算「今日过关」
   else bump('wordTry');           // 只是尝试过
@@ -1157,8 +1210,23 @@ $('#tSkip').onclick=()=>{save('dc_'+dk(),(load('dc_'+dk(),0)||0)+1);paintDC()};
 function paintDC(){ $('#dc').textContent='今天走神：'+(load('dc_'+dk(),0)||0)+' 次（记下来就行，不用自责）' }
 
 $('#expBtn').onclick=doExport;$('#impBtn').onclick=doImport;
-$('#hTitle').textContent='第 '+dayN()+' 天 · 复习';
+function paintHead(){
+  $('#hTitle').textContent='第 '+dayN()+' 天 · 复习';
+  const exam=new Date('2027-01-12T00:00:00');
+  const left=Math.max(0,Math.round((exam-today())/864e5));
+  $('#hSub').textContent='距 1/12 期末周还有 '+left+' 天';
+}
+let lastDay=dk();
+function syncDay(){
+  const d=dk(); if(d===lastDay) return; lastDay=d;
+  paintHead(); syncWDate(true); paintFlow(); renderStats(); renderPlanAll(); renderReads(); renderEngStat();
+}
+setInterval(()=>{ syncDay(); syncWDate(false); },30000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ syncDay(); syncWDate(false); } });
+paintHead();
+if(dk()>wdate){ wdate=dk(); save('wdate',wdate); }
 renderCpp();renderMath();renderWeb();renderMar();renderWrong();renderReads();renderEngStat();renderBank();startWords();paintFlow();paintT();paintDC();renderStats();renderPlanAll();
+$('#wNext').onclick=wNextDay; $('#wToday').onclick=wBackToday;
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}) }
 </script>
 </body>
