@@ -186,7 +186,7 @@ details.card[open] summary::before{transform:rotate(90deg)}
   </div>
   <div class="card"><h3>近 7 天 <span class="tag" id="streakTag">0 天</span></h3><div class="sub" style="margin-bottom:6px">连续打卡：当天完成度过半，或做够 10 题，或过关 10 个词</div><div id="stats"></div></div>
   <div class="card"><h3>备份与恢复 <span class="tag">换手机 / 清缓存前点一下</span></h3>
-    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-18b</div>
+    <div class="sub">进度只存在这台设备（localStorage）。导出后存微信或网盘，换机粘贴导入即可。版本 2026-12-18c</div>
     <div class="row" style="margin-top:8px"><button class="btn" id="expBtn">导出进度</button><button class="btn ghost" id="impBtn">导入进度</button></div>
     <textarea id="impArea" placeholder="把导出的那段 JSON 粘到这里，再点「导入进度」" style="display:none;width:100%;height:110px;margin-top:8px;background:#0f131b;color:#dfe6f3;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px"></textarea>
   </div>
@@ -798,9 +798,10 @@ function renderWord(){
   const hint=w[0][0]+'_'.repeat(Math.max(1,w[0].length-1));
   box.innerHTML=head+'<div class="wlabel">拼出它的英文（首字母已给）'+stageTag+'</div>'+
     '<div class="wbig zh">'+esc(w[2])+'</div>'+
-    '<div class="wpos">'+esc(w[1])+'　'+esc(w[4])+'</div>'+
+    '<div class="wpos">'+esc(w[1])+'　'+esc(w[4])+'<button class="spk" id="spkBtn" title="听单词发音">🔊</button></div>'+
     '<input class="winp" id="spellIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="'+esc(hint)+'">'+
     '<div id="wfb"></div>';
+  const spk2=$('#spkBtn'); if(spk2) spk2.onclick=()=>speak(w[0]);
   const inp=$('#spellIn'); try{ inp.focus() }catch(e){}
   const check=()=>{
     if(box.dataset.done) return;
