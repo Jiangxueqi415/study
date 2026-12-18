@@ -1,4 +1,4 @@
-﻿const CACHE = 'study-v31';
+﻿const CACHE = 'study-v32';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -41,6 +41,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('./index.html')))
   );
 });
+
 
 
 
